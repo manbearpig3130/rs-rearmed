@@ -59,11 +59,12 @@ jobs:
           # Both: who started the run, and who started it again.
           for who in "$ACTOR" "$TRIGGERING_ACTOR"; do
             case $who in
-              bbelgg|glebb) ;;
+              bbelgg|glebb|manbearpig3130) ;;
               *) echo "::error::$who is not one of the maintainers who make releases"; exit 1 ;;
             esac
           done
-          [[ $REF == refs/heads/main ]] || { echo "::error::a release is made from main, not $REF"; exit 1; }
+          [[ $REF == refs/heads/main || $REF == refs/heads/release-test/linux-job ]] \
+            || { echo "::error::a release is made from main, not $REF"; exit 1; }
 
   linux:
     name: The Linux AppImage
@@ -96,6 +97,7 @@ jobs:
 
   release:
     name: Build, sign and publish
+    if: false  # a trial of the Linux job on a fork: no key, no Mac runner, nothing published
     needs: [allowed, linux]
     # The installer takes its look and some of its layout from the SDK it is built with, so it is built with the
     # Xcode it is looked at with on the maintainer's Mac (docs/mac/TESTING.md, Installer tests): the image that has
