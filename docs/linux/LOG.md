@@ -1353,3 +1353,12 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) does; and that F11, like Alt+Enter, is the shell's full-screen key,
   never the game's, so its settings app no longer offers it for a mod's key on Linux. The plan's entry for the
   fork's line for a missing render API is gone: its `port/linux` has it.
+- **2026-12-11, `realloc` under `_FORTIFY_SOURCE=3`** (not released). The Tests workflow's Linux suite, run as
+  GitHub's Ubuntu 24.04 runner has it (gcc 13, which builds with `_FORTIFY_SOURCE=3` unasked), stopped in
+  `test_loader.py`'s layer test with `*** buffer overflow detected ***`: `dw_realloc` (`darwin/dw_libc.c`, the blank
+  second's fix above) zeroes what a block grows by up to its usable end, and at that level the compiler takes
+  `realloc`'s block to be the bytes asked for, so the `memset` past them is refused. A program built by hand with that
+  compiler would have stopped at the game's first such `realloc`; the AppImage (Ubuntu 22.04's gcc, level 2) and
+  Fedora's gcc (no level unasked) were not touched. An empty `asm` now hides where the block came from. In a container
+  of Ubuntu 24.04: the layer test, `make check` and `test_loader.py` pass; and the Tests workflow's Linux job, run on
+  the Bazzite PC with podman, and again as Docker runs it (as the caller, the tree the caller's), passed.

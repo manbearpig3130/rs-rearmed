@@ -20,12 +20,16 @@
 void *dw_malloc(size_t n) { return n <= DW_ZEROED_MAX ? calloc(1, n) : malloc(n); }
 DW_FUNCTION("_malloc", dw_malloc);
 
-// What the block grows by, up to its usable end: calloc's block is zero to there, another's may not be.
+// What the block grows by, up to its usable end: calloc's block is zero to there, another's may not be. (The
+// compiler takes realloc's block to be the n bytes asked for, and with _FORTIFY_SOURCE=3, which Ubuntu 24.04's sets
+// by itself, a memset past them stops the program; the empty asm hides where q came from, so the bytes to its usable
+// end, which are the block's too, can be written.)
 void *dw_realloc(void *p, size_t n) {
   size_t had = p ? malloc_usable_size(p) : 0;
   char *q = realloc(p, n);
   if (q && n <= DW_ZEROED_MAX) {
     size_t now = malloc_usable_size(q);
+    __asm__("" : "+r"(q));
     if (now > had) memset(q + had, 0, now - had);
   }
   return q;
