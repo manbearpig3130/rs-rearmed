@@ -243,6 +243,9 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
 - Other projects' mods: none of the suites above builds or runs them. A change to what they use gets the checks of
   [Projects that build on this one](#projects-that-build-on-this-one).
 - Tests that need game files skip when the files aren't there; say so when reporting results.
+- On GitHub: the Tests workflow (`.github/workflows/tests.yml`) runs on every push and pull request, with no game
+  file: `tools/release/check.py --all` on GitHub's Mac (check `Mac`), and where the commit has the Linux edition its
+  build and tests (check `Linux`) ([docs/mac/TESTING.md](docs/mac/TESTING.md#on-github)). It runs no game.
 - Before treating something as a port bug, check that the original game doesn't do the same (under
   Rosetta for Mac, on Windows for Learn & Play; for Linux, the Mac edition or the original under Rosetta).
 - When you drive the game's UI (scripted input or computer use), write down how you got through each
