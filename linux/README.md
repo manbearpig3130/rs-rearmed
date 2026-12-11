@@ -114,9 +114,9 @@ python3 linux/install/rs_install.py        # the game (status, refresh, run, ins
 
 `make -C linux` alone builds no program: name the targets. The image is `--image FILE`, else `RC_IMAGE`, else
 `build/steamless/Rocksmith2014_x64_decrypted`. Exit status: 0; 1 for an image that can't be loaded; 2 for what isn't
-written yet (or a build without the shell asked for `--run`); 3 for an import with no answer; 4 for a fault. The
-ctest names are `linux.imports`, `linux.first_run`, `linux.loader`, `linux.install` and `linux.settings`
-([TESTING.md](../docs/linux/TESTING.md)).
+written yet (or a build without the shell asked for `--run`); 3 for an import with no answer; 4 for a fault; the
+signal SIGALRM if the report of either waits five seconds. The ctest names are `linux.imports`, `linux.first_run`,
+`linux.loader`, `linux.install` and `linux.settings` ([TESTING.md](../docs/linux/TESTING.md)).
 
 ## The census
 

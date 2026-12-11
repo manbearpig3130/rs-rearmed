@@ -197,7 +197,10 @@ tables of the program from them and the Mac tables (`gen_mids.py`, `gen_edits.py
   address a call to where no code is left behind (a function pointer gone bad: the fault's address is then in no
   library), the return addresses up the chain of frame pointers, which the game's code keeps in every function, the
   words around the stack pointer, and every return address on the stack after a call, for when the frame pointers
-  are lost (a stack written over, or a library that uses rbp for something else).
+  are lost (a stack written over, or a library that uses rbp for something else). The report is made on the stack
+  and written as it is, with nothing taken from `malloc`, whose lock a fault in it may leave held; one that waits all
+  the same (on the loader's lock that another thread holds, or on a full pipe) is cut short after five seconds by
+  SIGALRM, which ends the process.
   `--count` puts a counter in front of every called import and lists the calls;
   `--survey` (with `--boot`) notes a function with no answer, returns 0 and goes on, to list what a stage asks for;
   `--no-overrides` leaves every game function as it is. Only an image of the game's size is patched, so the tests'

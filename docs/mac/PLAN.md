@@ -316,6 +316,11 @@ Being looked into, with no promise of if or when:
   library (`linux/gl/render_gl.c`: the rule found at upload, the mod's pixels in a texture of its own bound for the
   draw, [Linux](../linux/DESIGN.md#renderer)). Here the same would go in front of Apple's OpenGL, in `rsgl.c`'s GL
   backend or a library like Linux's; `rs_gfx.c` already takes the API from the system library where it has one.
+- **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports, so a report
+  that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11). The
+  app's `crash_handler` (`tools/ws7/recomp/app/rc_main.c`) writes its lines with `write` alone, then a backtrace
+  with `backtrace_symbols_fd`, which asks `dladdr` for each frame, with no such alarm, before the system's report;
+  Learn & Play's handler asks it once ([Windows plan](../windows/PLAN.md#next-work)). Never seen; not looked into.
 - **Measured runs** (`tools/perf`, [TESTING.md](TESTING.md#measured-runs)), for both editions. Left: the free frame
   rate and the GPU's time by pass in Learn & Play; a check of the GPU's heat before a run; the guitar input from a
   file, so that notes are hit and no interface is needed; draws and passes a frame, to see that two runs drew the same;

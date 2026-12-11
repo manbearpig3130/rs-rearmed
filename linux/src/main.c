@@ -17,7 +17,7 @@
 // The image is the decrypted one tools/steamless/decrypt.py writes: --image, else $RC_IMAGE, else
 // build/steamless/Rocksmith2014_x64_decrypted under the current folder. Exit status: 0; 1 for an image that cannot
 // be loaded, or a processor without what its code uses; 2 for what is not written yet; 3 when the game reached an
-// import with no answer; 4 for a fault.
+// import with no answer; 4 for a fault; the signal SIGALRM if the report of either waits five seconds.
 #define _GNU_SOURCE
 #include <errno.h>
 #include <stdlib.h>

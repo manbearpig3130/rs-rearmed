@@ -498,11 +498,12 @@ environment alone. All off unless set.
 
 The program's exit status: 0; 1 for an image that cannot be loaded, or with `--run` no display, no OpenGL window or a
 game that did not start; 2 for what is not written yet, or arguments it doesn't take; 3 when the game reached an import
-with no answer (named, with its class, where it was called from and in which initializer); 4 for a fault. For a report
-from a new machine, `python3 linux/first_run.py --machine` (the AppImage's `machine` command, which carries it) says
-what the machine has of what the port needs (the image's address free, the host's libraries for the `same` imports, the
-OpenGL context EGL gives and the game's extensions, PipeWire and its clock, Steam's folders, FUSE for an AppImage, what
-there is to build with), and `rs_install.py status` what is set up and where.
+with no answer (named, with its class, where it was called from and in which initializer); 4 for a fault; and, if
+either report waits five seconds, the signal SIGALRM. For a report from a new machine,
+`python3 linux/first_run.py --machine` (the AppImage's `machine` command, which carries it) says what the machine has
+of what the port needs (the image's address free, the host's libraries for the `same` imports, the OpenGL context EGL
+gives and the game's extensions, PipeWire and its clock, Steam's folders, FUSE for an AppImage, what there is to build
+with), and `rs_install.py status` what is set up and where.
 
 ## Offline checks
 

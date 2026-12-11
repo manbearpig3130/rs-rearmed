@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -264,6 +265,22 @@ int rsl_initializers_with_unwind(void) {
 // (imports.c), so a call or a read of it lands here and is named.
 void rsl_survey(int on) { g_survey = on; }
 
+// What the report says, made on the stack and written at once. dprintf would do, but an older glibc's (2.35's, of
+// Ubuntu 22.04) takes its buffer from malloc, whose lock the thread that faulted may hold: a fault in malloc, on a
+// heap written over, would wait for itself there. 4 KiB, as a C++ name dladdr gives may run to hundreds of bytes.
+__attribute__((format(printf, 1, 2))) static void say(const char *format, ...) {
+  char text[4096];
+  va_list ap;
+  va_start(ap, format);
+  int n = vsnprintf(text, sizeof text, format, ap);
+  va_end(ap);
+  if (n > (int)sizeof text - 1) n = (int)sizeof text - 1;
+  if (n > 0) {
+    ssize_t done = write(2, text, (size_t)n);  // a report that can't be written is lost
+    (void)done;
+  }
+}
+
 // Eight bytes of the process's memory, or 0 where they can't be read: a read through the kernel, which a bad
 // address fails instead of faulting again in the handler.
 static int peek(uint64_t at, uint64_t *v) {
@@ -276,18 +293,18 @@ static int peek(uint64_t at, uint64_t *v) {
 static void say_where(const char *what, uint64_t a) {
   Dl_info w;
   if (a >= g_info.lo && a < g_info.hi)
-    dprintf(2, "[rs-rearmed]   %s 0x%llx (the game's code)\n", what, (unsigned long long)a);
+    say("[rs-rearmed]   %s 0x%llx (the game's code)\n", what, (unsigned long long)a);
   else if (a >= g_info.bink_lo && a < g_info.bink_hi)
-    dprintf(2, "[rs-rearmed]   %s 0x%llx (libBink2Macx64.dylib at +0x%llx)\n", what, (unsigned long long)a,
-            (unsigned long long)(a - g_info.bink_lo));
+    say("[rs-rearmed]   %s 0x%llx (libBink2Macx64.dylib at +0x%llx)\n", what, (unsigned long long)a,
+        (unsigned long long)(a - g_info.bink_lo));
   else if (dladdr((void *)(uintptr_t)a, &w) && w.dli_fname) {
     const char *base = strrchr(w.dli_fname, '/');
-    dprintf(2, "[rs-rearmed]   %s 0x%llx (%s at +0x%llx", what, (unsigned long long)a, base ? base + 1 : w.dli_fname,
-            (unsigned long long)(a - (uint64_t)(uintptr_t)w.dli_fbase));
-    if (w.dli_sname) dprintf(2, ", %s + 0x%llx", w.dli_sname, (unsigned long long)(a - (uint64_t)(uintptr_t)w.dli_saddr));
-    dprintf(2, ")\n");
+    say("[rs-rearmed]   %s 0x%llx (%s at +0x%llx", what, (unsigned long long)a, base ? base + 1 : w.dli_fname,
+        (unsigned long long)(a - (uint64_t)(uintptr_t)w.dli_fbase));
+    if (w.dli_sname) say(", %s + 0x%llx", w.dli_sname, (unsigned long long)(a - (uint64_t)(uintptr_t)w.dli_saddr));
+    say(")\n");
   } else
-    dprintf(2, "[rs-rearmed]   %s 0x%llx (in no library)\n", what, (unsigned long long)a);
+    say("[rs-rearmed]   %s 0x%llx (in no library)\n", what, (unsigned long long)a);
 }
 
 // Whether the code just before A is a call: E8 and four bytes, or FF with a ModRM whose reg field is 2 (through a
@@ -314,8 +331,9 @@ static void say_stack(uint64_t sp) {
     int got = 0;
     for (int i = 0; i < 4; i++) got += peek(at + (uint64_t)i * 8, &w[i]);
     if (!got) continue;
-    dprintf(2, "[rs-rearmed]   stack %s0x%x: %llx %llx %llx %llx\n", row < 0 ? "-" : "+", (unsigned)(row < 0 ? -row * 32 : row * 32),
-            (unsigned long long)w[0], (unsigned long long)w[1], (unsigned long long)w[2], (unsigned long long)w[3]);
+    say("[rs-rearmed]   stack %s0x%x: %llx %llx %llx %llx\n", row < 0 ? "-" : "+",
+        (unsigned)(row < 0 ? -row * 32 : row * 32), (unsigned long long)w[0], (unsigned long long)w[1],
+        (unsigned long long)w[2], (unsigned long long)w[3]);
   }
   int found = 0;
   Dl_info d;
@@ -339,15 +357,15 @@ static void say_who(const ucontext_t *uc, uint64_t pc, uint64_t addr) {
   const greg_t *r = uc->uc_mcontext.gregs;
   char name[17] = "";
   prctl(PR_GET_NAME, name);
-  dprintf(2, "[rs-rearmed]   on the thread \"%s\"\n", name);
-  dprintf(2, "[rs-rearmed]   rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx rbp %llx rsp %llx\n",
-          (unsigned long long)r[REG_RAX], (unsigned long long)r[REG_RBX], (unsigned long long)r[REG_RCX],
-          (unsigned long long)r[REG_RDX], (unsigned long long)r[REG_RSI], (unsigned long long)r[REG_RDI],
-          (unsigned long long)r[REG_RBP], (unsigned long long)r[REG_RSP]);
-  dprintf(2, "[rs-rearmed]   r8 %llx r9 %llx r10 %llx r11 %llx r12 %llx r13 %llx r14 %llx r15 %llx\n",
-          (unsigned long long)r[REG_R8], (unsigned long long)r[REG_R9], (unsigned long long)r[REG_R10],
-          (unsigned long long)r[REG_R11], (unsigned long long)r[REG_R12], (unsigned long long)r[REG_R13],
-          (unsigned long long)r[REG_R14], (unsigned long long)r[REG_R15]);
+  say("[rs-rearmed]   on the thread \"%s\"\n", name);
+  say("[rs-rearmed]   rax %llx rbx %llx rcx %llx rdx %llx rsi %llx rdi %llx rbp %llx rsp %llx\n",
+      (unsigned long long)r[REG_RAX], (unsigned long long)r[REG_RBX], (unsigned long long)r[REG_RCX],
+      (unsigned long long)r[REG_RDX], (unsigned long long)r[REG_RSI], (unsigned long long)r[REG_RDI],
+      (unsigned long long)r[REG_RBP], (unsigned long long)r[REG_RSP]);
+  say("[rs-rearmed]   r8 %llx r9 %llx r10 %llx r11 %llx r12 %llx r13 %llx r14 %llx r15 %llx\n",
+      (unsigned long long)r[REG_R8], (unsigned long long)r[REG_R9], (unsigned long long)r[REG_R10],
+      (unsigned long long)r[REG_R11], (unsigned long long)r[REG_R12], (unsigned long long)r[REG_R13],
+      (unsigned long long)r[REG_R14], (unsigned long long)r[REG_R15]);
   uint64_t sp = (uint64_t)r[REG_RSP], fp = (uint64_t)r[REG_RBP], ret, next;
   if (pc == addr && peek(sp, &ret)) say_where("called from", ret);
   for (int n = 0; n < 16; n++) {
@@ -370,38 +388,52 @@ static void on_fault(int sig, siginfo_t *si, void *ctx) {
   const rsl_import *im = sig == SIGSEGV || sig == SIGBUS ? rsl_import_at(addr) : NULL;
   if (im && pc == addr && g_survey) {  // noted once, then as if it had returned 0
     if (rsl_survey_note(im))
-      dprintf(2, "[survey] %s %s (%s), from 0x%llx%s\n", im->library, im->symbol, im->cls,
-              (unsigned long long)*(const uint64_t *)sp, in);
+      say("[survey] %s %s (%s), from 0x%llx%s\n", im->library, im->symbol, im->cls,
+          (unsigned long long)*(const uint64_t *)sp, in);
     uc->uc_mcontext.gregs[REG_RIP] = (greg_t) * (const uint64_t *)sp;
     uc->uc_mcontext.gregs[REG_RSP] = (greg_t)(sp + 8);
     uc->uc_mcontext.gregs[REG_RAX] = 0;
     if (uc->uc_mcontext.fpregs) memset(&uc->uc_mcontext.fpregs->_xmm[0], 0, sizeof uc->uc_mcontext.fpregs->_xmm[0]);
     return;
   }
+  // From here the process ends. Saying why first may wait: standard error may be a pipe that no longer drains, and
+  // dladdr waits for the loader's lock while another thread holds it, which a thread waiting on this one may. Within
+  // five seconds the alarm ends the process all the same (by SIGALRM, in place of the exit status).
+  struct sigaction end = {.sa_handler = SIG_DFL};
+  sigaction(SIGALRM, &end, NULL);
+  sigset_t alrm;
+  sigemptyset(&alrm);
+  sigaddset(&alrm, SIGALRM);
+  pthread_sigmask(SIG_UNBLOCK, &alrm, NULL);
+  alarm(5);
   if (im && pc == addr) {  // sp holds the call's return address
-    dprintf(2, "[rs-rearmed] the game called %s %s (%s), which has no answer yet\n[rs-rearmed]   from 0x%llx%s\n",
-            im->library, im->symbol, im->cls, (unsigned long long)*(const uint64_t *)sp, in);
+    say("[rs-rearmed] the game called %s %s (%s), which has no answer yet\n[rs-rearmed]   from 0x%llx%s\n",
+        im->library, im->symbol, im->cls, (unsigned long long)*(const uint64_t *)sp, in);
     _exit(3);
   }
   if (im) {
-    dprintf(2, "[rs-rearmed] the game read %s %s (%s), which has no answer yet\n[rs-rearmed]   at 0x%llx%s\n",
-            im->library, im->symbol, im->cls, (unsigned long long)pc, in);
+    say("[rs-rearmed] the game read %s %s (%s), which has no answer yet\n[rs-rearmed]   at 0x%llx%s\n",
+        im->library, im->symbol, im->cls, (unsigned long long)pc, in);
     _exit(3);
   }
   if (g_survey) rsl_report_survey(stderr);
   int bink = pc >= g_info.bink_lo && pc < g_info.bink_hi;
-  dprintf(2, "[rs-rearmed] %s: address 0x%llx, at 0x%llx (%s)%s\n", strsignal(sig), (unsigned long long)addr,
-          (unsigned long long)pc,
-          pc >= g_info.lo && pc < g_info.hi ? "the game's code" : bink ? "the game's Bink library" : "not the game's code", in);
-  if (bink) dprintf(2, "[rs-rearmed]   in libBink2Macx64.dylib at +0x%llx\n", (unsigned long long)(pc - g_info.bink_lo));
+  say("[rs-rearmed] %s: address 0x%llx, at 0x%llx (%s)%s\n", sigdescr_np(sig), (unsigned long long)addr,
+      (unsigned long long)pc,
+      pc >= g_info.lo && pc < g_info.hi ? "the game's code"
+      : bink                            ? "the game's Bink library"
+                                        : "not the game's code",
+      in);
+  if (bink) say("[rs-rearmed]   in libBink2Macx64.dylib at +0x%llx\n", (unsigned long long)(pc - g_info.bink_lo));
   // Outside the game: which library or mod, and where in it, and who called (the frames that keep a frame pointer)
   Dl_info where;
   if (!(pc >= g_info.lo && pc < g_info.hi) && !bink && dladdr((void *)(uintptr_t)pc, &where) && where.dli_fname) {
     const char *base = strrchr(where.dli_fname, '/');
-    dprintf(2, "[rs-rearmed]   in %s at +0x%llx", base ? base + 1 : where.dli_fname,
-            (unsigned long long)(pc - (uint64_t)(uintptr_t)where.dli_fbase));
-    if (where.dli_sname) dprintf(2, " (%s + 0x%llx)", where.dli_sname, (unsigned long long)(pc - (uint64_t)(uintptr_t)where.dli_saddr));
-    dprintf(2, "\n");
+    say("[rs-rearmed]   in %s at +0x%llx", base ? base + 1 : where.dli_fname,
+        (unsigned long long)(pc - (uint64_t)(uintptr_t)where.dli_fbase));
+    if (where.dli_sname)
+      say(" (%s + 0x%llx)", where.dli_sname, (unsigned long long)(pc - (uint64_t)(uintptr_t)where.dli_saddr));
+    say("\n");
   }
   say_who(uc, pc, addr);
   _exit(4);

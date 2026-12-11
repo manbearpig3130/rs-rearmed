@@ -8,14 +8,17 @@ from darwin-imports.tsv is checked everywhere.
 
     python3 linux/test_loader.py
 """
+import fcntl
 import os
 import platform
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -282,6 +285,44 @@ class Loader(unittest.TestCase):
         self.assertEqual(code, 4, out + err)
         self.assertIn("(the game's Bink library)", err)
         self.assertIn("in libBink2Macx64.dylib at +0xf00", err)
+
+    def test_a_report_that_waits_ends_the_process(self):
+        """The fault report written into a pipe with no room left, which nobody reads: the alarm the handler sets
+        ends the process by SIGALRM, where the report would have waited for ever."""
+        folder = tempfile.mkdtemp(dir=self.tmp.name)
+        path = os.path.join(folder, "image")
+        with open(path, "wb") as f:
+            f.write(made_up.image(2, "_BinkOpen", "@loader_path/libBink2Macx64.dylib"))
+        with open(os.path.join(folder, "libBink2Macx64.dylib"), "wb") as f:
+            f.write(bink_library(b"\x0f\x0b"))  # ud2
+        home = os.path.join(self.tmp.name, "home0")
+        os.makedirs(home, exist_ok=True)
+        argv = [os.path.join(self.out, "rs-rearmed"), "--image", path, "--init-only", "--count"]
+        env = dict(os.environ, RS_NATIVE_HOME=home, RS_STEAM_DATA_DIR=os.path.join(home, "steam"))
+        said = subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env).stderr
+        before = said.index(b"[rs-rearmed] Illegal instruction")  # what comes before the report, which fits
+        r, w = os.pipe()
+        try:
+            room = fcntl.fcntl(w, getattr(fcntl, "F_SETPIPE_SZ", 1031), 4096)
+            os.set_blocking(w, False)
+            os.write(w, b"x" * (room - before - 8))
+            os.set_blocking(w, True)
+            start = time.monotonic()
+            child = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=w, env=env)
+            os.close(w)
+            w = -1
+            try:
+                code = child.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+                self.fail("the report waited, and the process with it, for 30 s")
+            self.assertEqual(code, -signal.SIGALRM)
+            self.assertGreaterEqual(time.monotonic() - start, 4)
+        finally:
+            os.close(r)
+            if w >= 0:
+                os.close(w)
 
     def test_a_call_to_where_no_code_is_names_who_called(self):
         """A function pointer gone bad: the run stops at an address in no library, and the return address the call

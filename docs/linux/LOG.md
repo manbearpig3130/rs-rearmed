@@ -1367,3 +1367,15 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   so a block from it kept what glibc left in it, where a Mac's is zero. The layer now zeroes it up to 32 KiB as it
   does the other two (`darwin/dw_libc.c`; `darwin-imports.tsv` has it as adapted), and the layer test checks it on a
   block the host dirtied and freed. Not seen to change anything in a run: no fault of the game's was traced to it.
+- **2026-12-11, a crash report that cannot hang** (not released). The fault handler (`src/loader.c`) says where a
+  fault was before the process ends, and that could wait for ever. Its lines went out through `dprintf`, which in
+  glibc 2.35 (Ubuntu 22.04's, measured in the build's container) takes its buffer from `malloc`, once a call, where
+  2.44 (Fedora's) takes none: a fault in `malloc` itself, as a heap written over gives, would leave its lock held and
+  the report waiting on it in the same thread. The report is now made on the stack (`vsnprintf`) and written with
+  `write`, and the signal's name comes from `sigdescr_np`, not `strsignal`, which may look for a translation. What may
+  still wait: `dladdr` takes the loader's lock, which another thread may hold while it waits on the one that faulted
+  (the same thread taking it again is no wait, as glibc's is recursive), and standard error may be a pipe that no
+  longer drains. So, once the handler knows the process ends, it unblocks SIGALRM, leaves it to its default and sets
+  an alarm of five seconds: a report that waits that long ends by the signal, in place of exit status 3 or 4.
+  `test_loader.py` checks it: a fault whose report meets a full pipe ends by SIGALRM after 5.1 s, where it would
+  have waited for ever. `make check` and the AppImage's build pass in the Ubuntu 22.04 container.

@@ -287,6 +287,10 @@ Being looked into, with no promise of if or when:
   or not safe to relax; the D3D9 layer's bookkeeping; zero-copy dynamic buffers; the index-range scan of the draw-time
   upload; memory (guest copies of D3D9 buffers).
 - **Measured runs**: what is left of `tools/perf` is in the [Mac plan](../mac/PLAN.md#next-work), for both editions.
+- **A fault report that waits**: Linux's fault handler sets an alarm of five seconds before it reports, so a report
+  that waits on a lock another thread holds still ends the process ([Linux log](../linux/LOG.md), 2026-12-11).
+  `lp_main.c`'s `on_fault` asks `dladdr` once, with no such alarm, before it hands the fault back to the system; the
+  Mac app's handler has the same open ([Mac plan](../mac/PLAN.md#next-work)). Never seen; not looked into.
 - **Linux, arm64 and x86-64**: the Mac game plays on x86-64 Linux, on the branch `port/linux-x86_64`
   ([docs/linux](../linux/README.md)); arm64 is investigated only. On arm64 this game would be
   the smaller port, as on the iPhone: of macOS it has its window (`lp_window.m`), its audio engine (`wa_engine.c`) and the
