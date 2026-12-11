@@ -10,38 +10,218 @@ Status: [PLAN.md](PLAN.md). Builder's notes: [linux/README.md](../../linux/READM
 
 ## Overview
 
-```
-the Mac game's depot (221682) and the DLC depots, downloaded by your Steam (download_depot)
-   |  linux/install/rs_install.py setup: tools/play-native/gamefiles.py (the copy), tools/steamless/decrypt.py
-   v
-~/.local/share/rs-rearmed/game/  (the game's files)   +   ~/.local/share/rs-rearmed/image/Rocksmith2014_x64_decrypted
-                                                          and beside it the game's libBink2Macx64.dylib (RAD's)
-   |  rs_install.py (the start): settings, steam.env, saves, Rocksmith.ini; then exec
-   v
-rs-rearmed --image <image> --run <game>
-   loader (the image at its own address, RAD's Bink library where there is room) + imports (linux/darwin-imports.tsv:
-   the host, the Darwin layer, the libraries) + patches (overrides, hook points, mid points, edits) + mods + shell
-   (SDL 3) + audio + network guard
-   beside it: libsteam_api.so, libRSOpenGL.so over libRSSystemGL.so, libCg.so, libRSAudio*.so
+The x86-64 code of the Mac game already suits an x86-64 PC, so none of it is translated: a loader maps the game's
+program as it is and answers the 681 things it imports, from macOS and from the libraries that come with the game (Cg,
+Steam, RAD's Bink). Linux pieces stand in for all of them but the 98 that nothing calls and Bink's 16, which RAD's own
+library answers. In the drawings, black is the game's own code, run as it is; red, RS Re-ARMed's; grey, the system's
+and the player's Steam; dashed, a mod, if the player adds one; dotted, never called. A thick arrow is where native code
+is reached through a patch.
+
+From the download to a running game:
+
+```mermaid
+---
+config:
+  look: classic
+  flowchart:
+    wrappingWidth: 320
+---
+flowchart TB
+  appimage["The AppImage<br>built on Ubuntu 22.04, for glibc 2.35<br>and up: the program, its libraries,<br>SDL 3 and the setup, nothing of the game"]
+  client["The player's own Steam<br>downloads the Mac game's depot, 221682,<br>and the account's DLC (download_depot),<br>though it installs the Windows game"]
+  setup["The setup: rs_install.py setup<br>decrypt.py takes SteamStub off the<br>game's program, into image/, with<br>RAD's Bink library beside it,<br>then gamefiles.py copies the game<br>into ~/.local/share/rs-rearmed/game"]
+  start["The start: rs_install.py<br>the settings, steam.env, Steam's saves<br>copied once, an offline Rocksmith.ini,<br>then rs-rearmed --image … --run …"]
+  appimage --> client --> setup --> start
+  classDef rs fill:#fff,stroke:#e4002b,stroke-width:2px,color:#111
+  classDef sys fill:#e6e6e6,stroke:#b3b3b3,color:#111
+  class appimage,setup,start rs
+  class client sys
 ```
 
-At run time the program (`linux/src/main.c`) maps the decrypted image at its own address, binds its imports, writes
-the overrides and the hook points, loads the mods (an edit group is written when a mod switches it on), writes the mid
-points that have a hook, runs the image's 3,487 static initializers, chooses the sound system and opens the window.
-The game's code is the original's from then on; native code runs where the game calls an import or reaches a patch.
+Then `rs-rearmed` is one Linux process. Each of the image's imports is drawn once, in the box that answers it:
+247 + 174 + 105 + 29 + 12 + 16 + 98 = 681 (by class: [Per-game tables](#per-game-tables)).
+
+```mermaid
+---
+config:
+  look: classic
+  flowchart:
+    wrappingWidth: 240
+---
+flowchart LR
+  subgraph process["rs-rearmed: one process"]
+    shell["The shell: shell.c<br>the window, the frame loop<br>and input, on SDL 3<br>(X11 or Wayland)"]
+    subgraph loader["The loader: linux/src"]
+      image["Rocksmith2014<br>the Mac game's x86-64 code,<br>the player's copy, mapped<br>at 0x100000000, its own<br>address, never translated"]
+      stubs["Patch stubs, past the image<br>37 overrides, 21 hook points,<br>and those in use of<br>178 mid points and<br>153 longer edits"]
+      bink["RAD's Bink 2 library,<br>the game's own<br>16 imports"]
+    end
+    same["The Linux C and C++<br>libraries: glibc, libm,<br>libgcc, GNU libstdc++<br>247 imports"]
+    darwin["The Darwin layer: linux/darwin<br>macOS's numbers, layouts<br>and services, CoreAudio's<br>devices and graph among them<br>174 imports"]
+    gl["The renderer: libRSOpenGL.so<br>over libRSSystemGL.so<br>105 imports"]
+    cg["The Cg shim: libCg.so<br>29 imports"]
+    steam["Offline Steam:<br>libsteam_api.so<br>12 imports"]
+    stub["Never called<br>98 imports"]
+    sound["Sound backends:<br>linux/src/audio_*.c, on<br>PipeWire, JACK, PulseAudio<br>or ALSA"]
+    egl["EGL: Mesa or<br>NVIDIA's driver"]
+    mods["Mods: mods/*.so<br>hooks by the Mac's names"]
+  end
+  shell --> image
+  image ==> stubs
+  stubs ==> mods
+  image --> bink & same & darwin & gl & cg & steam
+  image -.-> stub
+  darwin --> sound
+  gl --> egl
+  classDef game fill:#111,stroke:#888,color:#fff
+  classDef rs fill:#fff,stroke:#e4002b,stroke-width:2px,color:#111
+  classDef sys fill:#e6e6e6,stroke:#b3b3b3,color:#111
+  classDef mod fill:#fff,stroke:#111,stroke-width:2px,stroke-dasharray:6 4,color:#111
+  classDef none fill:#fff,stroke:#888,stroke-dasharray:2 3,color:#666
+  class image,bink game
+  class stubs,darwin,gl,cg,steam,sound,shell rs
+  class same,egl sys
+  class mods mod
+  class stub none
+  style process fill:none,stroke:#888
+  style loader fill:none,stroke:#e4002b,stroke-width:2px
+```
+
+The game leaves its own code at its imports and at its patches. Native code calls into it to start it, for each frame
+and its input, and through the callbacks it hands over (its threads, the audio graph's render callback). Between those,
+its own code runs. It makes no system call and uses no SSE4 or AVX (SSE3 and SSSE3 at most, which the start checks
+for), and macOS and Linux share the CPU's calling convention, so an import binds straight to a function.
+
+The process's edge is the network guard, linked into the program: no connection, datagram or name lookup that isn't
+local, for the game or any mod, and a seccomp filter that allows no socket but unix and netlink, even by a raw system
+call or in a program a mod starts. With the offline Steam layer, the online stub and the refused network imports, five
+layers keep the game offline ([Online services](#online-services)). The boxes:
+
+- **The loader** ([Runtime](#runtime)) does dyld's work: it maps the image at its own address (nothing is rebased: the
+  image is there or the run stops), binds its imports, writes the patches, makes the code read-execute and runs the
+  game's 3,487 static initializers. RAD's Bink library, the game's own, read from beside the image file, is mapped
+  wherever there is room, rebased, and bound through the same table; it plays the lessons' and the menus' videos
+  ([Video](#video-bink)).
+- **The Darwin layer** ([Platform](#platform)) stands in for macOS's own numbers, layouts and services: Darwin's errno
+  numbers, open flags and `struct stat`, paths in any letter case, small allocations zeroed as macOS's are, pthreads,
+  the Mach clock and semaphores, `sysctl` as an Intel Mac answers it, CoreFoundation, the display modes, vDSP's FFT by
+  PFFFT (the note detection and the tuner run on it) and vForce by libmvec, 15 network calls refused, and the file
+  calls through `rc_file`, so a mod can serve a file the game opens.
+- **The renderer** ([Renderer](#renderer)): the game draws OpenGL 2.1 with Cg and GLSL 1.20. libRSOpenGL, the Mac's
+  renderer, runs on its OpenGL backend (Metal on the Mac) over libRSSystemGL, the system's OpenGL as Apple's would be
+  (CGL over EGL); MSAA, texture filtering and the mods' render API are there too, with the Mac's texture hashes. The
+  Cg shim gives the game's ARB programs to the driver.
+- **Offline Steam** ([Steam](#steam)), from the Mac app's sources: no client, Steam Cloud as a local folder, the
+  account's DLC as owned.
+- **Sound** ([Audio](#audio)): 25 of the Darwin layer's imports (CoreAudio, AudioToolbox, AudioUnit) are CoreAudio's
+  devices and graph (`dw_audio.c`): one stereo output and the inputs, at 48,000 Hz. Behind them is the program's
+  backend (`linux/src/audio_*.c`, chosen by `audio_select.c`): a module per sound server (`libRSAudioPipeWire.so`,
+  `libRSAudioJack.so`, `libRSAudioPulse.so`) or ALSA's, in the program; the first that answers, or the player's
+  choice. The guitar inputs are listed by the Mac's own policy, the Real Tone Cable first; exclusive mode opens the
+  cards through ALSA.
+- **The shell** ([Platform](#platform)): the Mac shell's C half, on SDL 3 in place of Cocoa. One thread makes the
+  context, starts the game and runs its frames; keys become macOS key codes with Cocoa's characters. The game draws
+  at the render scale (50 to 200% of the window), and the shell scales its frame to the window, sharpens it and draws
+  the mods' overlay over it.
+- **Mods** ([Built-in fixes and mods](#built-in-fixes-and-mods)): the Mac's mod interface, as Linux libraries, loaded
+  before the game's initializers and only with the system-call filter in force: hook points, mid points and edits by
+  the Mac's names, `rc_target()` saying `mac-x64`, the overlay and render APIs, and two of Linux's own, a colour grade
+  and the window's screen.
+- **Never called**: by the table's reading, nothing that runs calls these 98. Their callers are the game's own `main`
+  and its Cocoa shell, which the program replaces; the Objective-C (ARC) support code linked into it, which nothing
+  starts; and a few calls past an IOKit service that is never found. Some have no caller at all. Each gets an address
+  with no access: a call stops the run and names the import.
+
+**The start, in order** (`linux/src/main.c`). The guard comes first, and the game's code is locked before any of it
+runs:
+
+1. **Guard.** Once the processor is found to have SSSE3, the network guard's log opens and the seccomp filter is set,
+   before any library of the game's is loaded.
+2. **Map.** The image goes to 0x100000000, its own address, or the run stops: nothing is rebased. RAD's Bink library
+   is mapped where there is room, and rebased.
+3. **Bind.** Each import by name: the Darwin layer's where it has one; else, by its row's class, the host's, a library
+   beside the program, or Bink's; else an address with no access, which stops the run if called. The image's unwind
+   tables are registered with the host's unwinder, so a C++ exception the game throws (through the host's libstdc++)
+   can unwind the game's own frames.
+4. **Patch.** The overrides and the 21 hook points are written: 5-byte jumps to stubs just past the image.
+5. **Mods.** Every `.so` in the mods folder loads, in name order, but only with the seccomp filter in force. Their
+   constructors ask for hooks and switch edit groups on, which are written then.
+6. **Mid points.** Those that now have a hook are written: the built-in fixes' (25 points are theirs, asked for as the
+   program starts; the frame rate's eight only while its switch is on, as it is by default) and the mods'. At the
+   five where a branch of the function lands inside the bytes a jump would cover, a breakpoint takes its place. A mid
+   point's hook asked for later is refused (a hook point takes one at any time).
+7. **Lock.** The game's code and the stubs become read-execute, and the rest of its executable segments (constants,
+   strings, tables) read-write, never run. Nothing more is written into the game's code or the stubs for the rest of
+   the run.
+8. **Initialize.** The game's 3,487 static initializers run.
+9. **Play.** The sound system is chosen, the SDL 3 window opens, and the frames begin.
+
+**Native code inside code that runs as it is** ([Runtime](#runtime), `linux/src/patch.c`). The Mac edition makes its
+hooks while translating. Here the code is already there, so five bytes of it become a jump to a stub. Where the game's
+own instructions still run after the native code (at a hook point, a mid point, and in the fixes' `sng_verify`), those
+the jump covers move behind the stub, their distances corrected. A mid point:
+
+```mermaid
+---
+config:
+  look: classic
+  flowchart:
+    wrappingWidth: 260
+---
+flowchart TB
+  before["the game's code"] --> jump["a 5-byte jump"]
+  jump --> entry
+  subgraph stub["the stub, past the image"]
+    entry["a call to the program's<br>mid point entry"]
+    moved["the instructions the jump<br>covered, moved, their<br>distances corrected"]
+    back["a jump back"]
+  end
+  entry --> saved["rsl_mid_entry, in the program:<br>every register and the flags<br>saved, and given back after"]
+  saved --> hooks["the hooks: the built-in<br>fixes' or a mod's"]
+  hooks --> moved
+  moved --> back
+  back --> rest["the rest of the game's<br>code, as it is"]
+  hooks -.->|or where a hook says| rest
+  classDef game fill:#111,stroke:#888,color:#fff
+  classDef rs fill:#fff,stroke:#e4002b,stroke-width:2px,color:#111
+  class before,rest game
+  class jump,entry,moved,back,saved,hooks rs
+  style stub fill:none,stroke:#e4002b,stroke-width:2px
+```
+
+| Kind | How many | What runs |
+|---|---|---|
+| Override | online 9, audio 3, zlib 8, AES 4, the built-in fixes 13 | the native function, in the game function's place; it returns straight to the game's caller |
+| Hook point | 21 | the hooks before it, until one answers the call; unless one did, the game's function from its moved first instructions, then the hooks after it |
+| Mid point | 178, written where hooked, 25 of them the built-in fixes'; 5 need a breakpoint | every register and the flags saved, the hooks run, then on, or to where a hook says |
+| Edit | 153 by a jump; the rest in place | new instructions, when a mod switches the group on, checked against the game's bytes |
+
+**Beside the Mac edition.** The Mac edition starts from the same image and translates it to C for arm64. Linux leaves
+that step out: a loader, a Darwin layer and a patcher of its own take its place, and most of the rest is one source
+with the Mac.
 
 | | Mac edition | Linux edition |
 |---|---|---|
 | CPU | arm64 (Apple silicon) | x86-64 |
 | The game's code | translated to C at build time ([recompiler](../recompiler/README.md)) | the original x86-64 code, mapped and run |
-| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, or one of the project's libraries |
+| The game's imports | thunks to native replacements | bound by name: the host's own, the Darwin layer's, one of the project's libraries, or RAD's Bink library |
 | Native code at game functions | made while translating | patches written into the loaded code (`linux/src/patch.c`) |
 | Renderer | `libRSOpenGL` on Metal by default, or Apple's OpenGL | `libRSOpenGL` on the system's OpenGL through EGL |
 | Shell | `shims/platform` (Cocoa) | the Mac shell's C half and `linux/src/shell.c` (SDL 3) |
 | Audio | CoreAudio | the Darwin layer's CoreAudio device model, on PipeWire, JACK, PulseAudio or ALSA |
+| Videos | a Bink shim over FFmpeg | RAD's own Bink library, the game's |
 | Network guard | `libnetguard.dylib`, inserted at launch | linked into the program, with a system-call filter (seccomp) for raw calls and the programs it starts |
+| Mods | `.dylib` files, arm64 | `.so` files, x86-64 |
 | Package | an app built on the player's Mac | an AppImage, built once, with no game code in it |
 | Home | `~/Library/Application Support/RS Re-ARMed/` | `~/.local/share/rs-rearmed/` |
+
+One source for both: the built-in fixes and the online stub; the zlib and AES override modules, and the audio module's
+input queue reader and sink ring (its third function, the sound engine's thread, is Linux's own:
+`linux/src/audio_glue.c`); the hook point, mid point and edit names of the `mac-x64` target; the mod interface;
+libRSOpenGL and the Cg shim; the offline Steam layer; `rc_file`; the Mac shell's C half; the guitar input policy; the
+network guard's rules; the setup's game-file copy, decryption and menu overlay; and the title logo's tag
+(`tools/loadscreen/tag.png`), which the Mac's install and the Linux setup each put on the logo with a tool of their
+own.
 
 Learn & Play is not part of this edition: when Steam says the signed-in account can't download the Mac game, the setup
 says that Learn & Play can't be used on Linux yet. What a port of it would need: [ARM64.md](ARM64.md#learn--play).
@@ -107,17 +287,17 @@ addresses by name (`rc_target_names.h`, `RC_ADDR_<name>`) and `rc_target.c`, and
 
 The classes of `darwin-imports.tsv`:
 
-| Class | Imports | What answers |
-|---|---|---|
-| `same` | 247 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
-| `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) |
-| `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) |
-| `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run |
-| `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) |
-| `adapt` | 42 | a function of the layer's with Darwin's prototype over the host's |
-| `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph |
-| `refuse` | 15 | the network, answered as with no network at all |
-| `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's |
+| Class | Imports | What answers | From |
+|---|---|---|---|
+| `same` | 247 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ | libSystem 157, libstdc++ 90 |
+| `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) | OpenGL 105, Cg 29, libsteam_api 12 |
+| `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) | libBink2Macx64 16 |
+| `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run | libobjc 42, AppKit 14, CoreFoundation 8, ApplicationServices 7, CoreVideo 7, Foundation 6, libSystem 5, IOKit 4, Carbon 2, OpenGL 2, CoreServices 1 |
+| `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) | libSystem 36, CoreFoundation 29, Accelerate 5, IOKit 5 |
+| `adapt` | 42 | a function of the layer's with Darwin's prototype over the host's | libSystem 39, libstdc++ 3 |
+| `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph | AudioToolbox 11, CoreAudio 10, ApplicationServices 6, AudioUnit 4 |
+| `refuse` | 15 | the network, answered as with no network at all | libSystem 15 |
+| `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's | libSystem 11 |
 
 `check_patch_sites.py` reads each site's whole function as the recompiler does (its discovery, which follows a switch's
 table, with the target's edits and mid points in), because whether a branch lands inside the covered bytes can't be
