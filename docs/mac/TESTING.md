@@ -88,6 +88,13 @@ the game is not translated or built (step 5), the installer's window is not look
 audio tests' cases on a real device run only where the runner has one. A release's game runs are still made
 where the games are.
 
+GitHub's Mac is a virtual one: Metal, through a virtual device, and no OpenGL. The workflow sets
+`RS_VIRTUAL_MAC=1`, and `check.py` leaves out the CTest tests labelled `needs-opengl` (the GL backend's own tests,
+its comparisons with Metal, the translator's check against GL's compiler, Cg's GL tests and the overlay on GL),
+each suite's note saying how many; `lp.d3d9` runs on Metal alone, and `opengl.metal.cache` leaves out its counts of
+archive misses, as that device builds some pipelines that no archive holds, `MTLPipelineOptionFailOnBinaryArchiveMiss`
+or not. The Metal halves run there; a Mac runs the rest. A new test that draws with OpenGL gets the label.
+
 Which checks a pull request has to pass before it can be merged is a setting of the repository, which its owner
 turns on: a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`. GitHub
 offers a check there once the workflow has run in the repository. A first pull request from a fork runs once a

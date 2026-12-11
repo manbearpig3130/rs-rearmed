@@ -3,7 +3,8 @@
 #
 #   Mac    tools/release/check.py --all: every suite of tools/release/scope.py, after the root CMake build of
 #          docs/mac/INSTALL.md (Build by hand, steps 2 and 4), with the Xcode the releases are built with. A suite
-#          that needs a game file skips, as on a Mac without the game; the table of the suites is in the run's
+#          that needs a game file skips, as on a Mac without the game; GitHub's Mac is a virtual one, with no OpenGL,
+#          and the tests that need it are left out (RS_VIRTUAL_MAC). The table of the suites is in the run's
 #          summary, and check.py's logs and checks.json are kept as an artifact.
 #   Linux  where the commit has the Linux edition (linux/Makefile): its build in a container of Ubuntu 22.04 with
 #          make check and the AppImage (linux/install/container-build.sh), its Python suite, and the check that the
@@ -49,6 +50,10 @@ jobs:
     env:
       TZ: UTC
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # GitHub's Macs are virtual: Metal through a virtual device, and no OpenGL. check.py leaves out the tests that
+      # draw with OpenGL and says how many, and the two that a virtual Mac can't pass otherwise change as it says
+      # (docs/mac/TESTING.md, On GitHub).
+      RS_VIRTUAL_MAC: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -61,6 +66,9 @@ jobs:
           xcodebuild -version
           clang --version | head -1
           swiftc --version 2>&1 | head -1
+          vm=$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
+          echo "virtual: $vm, $(system_profiler SPDisplaysDataType 2>/dev/null | grep -m1 'Chipset Model' | xargs)"
+          [[ $vm == 1 ]] || echo "::warning::this Mac is not a virtual one: RS_VIRTUAL_MAC leaves out tests it can run"
           # The x86_64 halves of the Steam layer's and the network guard's tests run under Rosetta, as on a player's
           # Mac, where the installer has it installed for the game's image; the image may not have it.
           if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
@@ -109,6 +117,9 @@ jobs:
           if c.get("owed"):
               out.write("\nOwed, as check.py names them (no suite on a Mac makes them): %s. Where the commit has the"
                         " Linux edition, this run's Linux job makes its build.\n" % "; ".join(c["owed"]))
+          if os.environ.get("RS_VIRTUAL_MAC") == "1":
+              out.write("\nThis Mac is a virtual one, with no OpenGL: the tests that need it were left out (each"
+                        " suite's note says how many). A Mac runs them: tools/release/check.py.\n")
           out.write("\nNo game was run, and no game file was here. Logs: the artifact mac-checks.\n")
           # The end of each failed suite's log, in this step's log: once a log (the suites the CMake build stopped
           # share its log)
