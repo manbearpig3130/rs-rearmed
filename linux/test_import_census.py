@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """linux/import_census.py on a made-up Mach-O (no game bytes), and the table as it is in the repository. The table is
-checked against the real image when there is one at $RC_IMAGE or build/steamless, and against itself otherwise.
+checked against the real image when there is one at $RC_IMAGE or build/steamless, and against itself otherwise. The
+figures the Linux design's Overview and its Per-game tables give, and linux/README.md, are held to the tables they come
+from (Docs).
 
     python3 linux/test_import_census.py
 """
+import collections
 import io
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -240,6 +244,214 @@ class Table(unittest.TestCase):
             self.skipTest("no libBink2Macx64.dylib beside the decrypted image")
         self.assertEqual(census.compare_library(census.read_image(library), census.read_table(),
                                                 census.read_table(census.LIBRARY_TABLE)), ([], [], []))
+
+
+ROOT = census.ROOT
+DESIGN = os.path.join(ROOT, "docs", "linux", "DESIGN.md")
+README = os.path.join(HERE, "README.md")
+NAMES = os.path.join(ROOT, "tools", "targets", "names")
+FIXES = os.path.join(ROOT, "tools", "ws7", "recomp", "overrides", "mods")  # the built-in fixes' sources
+DARWIN = ("emulate", "adapt", "layer", "refuse", "runtime")  # the classes the Darwin layer answers
+SOUND = ("AudioToolbox", "AudioUnit", "CoreAudio")  # the libraries of its CoreAudio devices and graph
+WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split()
+sys.path.insert(0, os.path.join(ROOT, "tools", "targets"))
+import targets  # noqa: E402  (read_list: the build's own reader of the names lists)
+
+
+def rows_of(path):
+    """A table of linux/ (patch-sites.tsv, patch-edits.tsv): its rows, past the comments."""
+    with open(path, encoding="utf-8") as f:
+        return [line.rstrip("\n").split("\t") for line in f if line.strip() and not line.startswith("#")]
+
+
+def makefile_picks(target):
+    """The names linux/Makefile's rule for TARGET (overrides_online.inc and the others) takes from its list: the rule's
+    own sed expression, applied to each line of the list as sed does. One this test can't read as a regular expression
+    of Python's is refused, so a later rule isn't read wrong."""
+    with open(os.path.join(HERE, "Makefile"), encoding="utf-8") as f:
+        text = f.read()
+    m = re.search(re.escape(target) + r":\s*\$\(TARGET\)/(\S+)[^\n]*\n(?:\t[^\n]*\n)*?\tsed -n 's/(.*?)/OV\(\\1\)/p'",
+                  text)
+    if not m:
+        raise AssertionError("linux/Makefile has no sed rule for %s" % target)
+    expression = m.group(2).replace("$$", "$")
+    if re.search(r"\\[+?{}]|(?<!\\)[()|+?{}]", expression):
+        raise AssertionError("a sed expression this test can't read: %s" % expression)
+    pattern = expression.replace("\\(", "(").replace("\\)", ")").replace("\\|", "|")
+    with open(os.path.join(ROOT, "tools", "targets", m.group(1)), encoding="utf-8") as f:
+        return [hit.group(1) for hit in (re.match(pattern, line.rstrip("\n")) for line in f) if hit]
+
+
+def built_in_mids():
+    """The mid points the built-in fixes ask for: the names of mids.list their sources quote (rc_mid_add_name, and the
+    frame rate's table of its points)."""
+    quoted = set()
+    for name in sorted(os.listdir(FIXES)):
+        if name.endswith(".c"):
+            with open(os.path.join(FIXES, name), encoding="utf-8") as f:
+                quoted |= set(re.findall(r'"([a-z][a-z0-9_]*)"', f.read()))
+    return set(targets.read_list(os.path.join(NAMES, "mids.list"))) & quoted
+
+
+def section(text, heading):
+    """What a Markdown text has under its '## HEADING', up to the next '## '."""
+    parts = re.split(r"^## (.+?)[ \t]*$", text, flags=re.M)
+    for title, body in zip(parts[1::2], parts[2::2]):
+        if title == heading:
+            return body
+    raise AssertionError("docs/linux/DESIGN.md has no section '## %s'" % heading)
+
+
+def spelled(n):
+    return WORDS[n] if n < len(WORDS) else str(n)
+
+
+class Docs(unittest.TestCase):
+    """What docs/linux/DESIGN.md (its Overview, with the drawing of the process, and its Per-game tables) and
+    linux/README.md say of the imports, the patch sites, the edits and the overrides, held to the tables they come
+    from: a change that moves an import, a point or an edit fails here until the docs say so too. Not held: the 3,487
+    initializers, which are the image's (test_first_run.py counts them where there is one), and the 49 imports of RAD's
+    Bink library, which are the library's."""
+
+    @classmethod
+    def setUpClass(cls):
+        rows = census.read_table()
+        cls.imports = len(rows)
+        cls.calls = sum(kind == "call" for kind, _, _ in rows.values())
+        cls.classes = collections.Counter(c for _, c, _ in rows.values())
+        cls.libraries = collections.defaultdict(collections.Counter)  # class: library: imports
+        for (lib, _), (_, c, _) in rows.items():
+            cls.libraries[c][lib] += 1
+        cls.library_count = len({lib for lib, _ in rows})
+        cls.file_calls = sum(c == "runtime" and how.startswith("rc_file_") for _, c, how in rows.values())
+        bink = census.read_table(census.LIBRARY_TABLE)
+        cls.bink_own = len(bink)
+        cls.bink_queue = sum(sym.startswith("_AudioQueue") for _, sym in bink)
+        cls.sites = rows_of(os.path.join(HERE, "patch-sites.tsv"))
+        cls.hooks = set(targets.read_list(os.path.join(NAMES, "hooks.list")))
+        cls.mids = set(targets.read_list(os.path.join(NAMES, "mids.list")))
+        cls.hook_points = sum(s[0] in cls.hooks for s in cls.sites)
+        cls.mid_points = sum(s[0] in cls.mids for s in cls.sites)
+        cls.trapped = sorted(s[0] for s in cls.sites if s[0] in cls.mids and s[3] == "no")  # a breakpoint for a jump
+        cls.fixes_mids = len(built_in_mids() & {s[0] for s in cls.sites})
+        edits = rows_of(os.path.join(HERE, "patch-edits.tsv"))
+        cls.edits = len(edits)
+        cls.edits_by_jump = sum(e[5] == "yes" for e in edits)
+        cls.overrides = [len(makefile_picks("overrides_%s.inc" % m)) for m in ("online", "audio", "zlib", "crypto")]
+        cls.overrides.append(len(targets.read_list(os.path.join(NAMES, "overrides", "mods.list"))))
+        with open(DESIGN, encoding="utf-8") as f:
+            cls.design = f.read()
+        cls.overview = section(cls.design, "Overview")
+        cls.tables = section(cls.design, "Per-game tables")
+        with open(README, encoding="utf-8") as f:
+            cls.readme = f.read()
+
+    def says(self, text, phrase, where):
+        """PHRASE in TEXT, whatever lines it is wrapped over, and not as part of a longer number or word."""
+        pattern = ((r"(?<!\w)" if phrase[:1].isalnum() else "") + re.escape(phrase)
+                   + (r"(?!\w)" if phrase[-1:].isalnum() else ""))
+        self.assertTrue(re.search(pattern, " ".join(text.split())), "%s should say: %s" % (where, phrase))
+
+    def test_the_tables_agree_with_themselves(self):
+        self.assertEqual(self.hook_points + self.mid_points, len(self.sites), "a site that is neither kind of point")
+        self.assertFalse([s[0] for s in self.sites if s[0] in self.hooks and s[3] == "no"],
+                         "a hook point where no jump can be written: the program writes one there all the same")
+        self.assertTrue(all(self.overrides), "an override list the Makefile takes nothing from")
+
+    def test_the_drawing_has_each_import_once(self):
+        """The Overview's drawing of the process: a box per answer, with the imports it answers; together, every
+        import once."""
+        shims = self.libraries["shim"]
+        want = {"same": self.classes["same"], "darwin": sum(self.classes[c] for c in DARWIN),
+                "gl": shims["OpenGL"], "cg": shims["Cg"], "steam": shims["libsteam_api"],
+                "bink": self.classes["game"], "stub": self.classes["stub"]}
+        self.assertEqual(sum(want.values()), self.imports, "a class of the table that no box of the drawing has")
+        blocks = [b for b in re.findall(r"```mermaid\n(.*?)```", self.overview, re.S) if "subgraph process[" in b]
+        self.assertEqual(len(blocks), 1, "the Overview should have one drawing of the process (subgraph process)")
+        declared = re.findall(r'^\s*(\w+)\s*[\[({>]+"([^"]*)"', blocks[0], re.M)
+        names = [name for name, _ in declared]
+        self.assertEqual(len(names), len(set(names)), "a box declared twice in the drawing: %s" % names)
+        boxes = dict(declared)
+        for box, n in want.items():
+            self.assertIn(box, boxes, "the drawing has no box %r" % box)
+            self.assertTrue(boxes[box].endswith("<br>%d imports" % n),
+                            "box %r: %s, not %d imports" % (box, boxes[box], n))
+        for n, what in ((sum(self.overrides), "overrides"), (self.hook_points, "hook points"),
+                        (self.mid_points, "mid points"), (self.edits, "longer edits")):
+            self.says(boxes.get("stubs", ""), "%d %s" % (n, what), "the drawing's box of the patch stubs")
+        self.says(self.overview, "%s = %d" % (" + ".join(str(n) for n in want.values()), self.imports), "the Overview")
+        self.says(self.overview, "the %d things it imports" % self.imports, "the Overview")
+        self.says(self.overview, "the %d that nothing calls and Bink's %d"
+                  % (self.classes["stub"], self.classes["game"]), "the Overview")
+
+    def test_the_overview_counts_the_patches(self):
+        o, where = self.overview, "the Overview"
+        sound = sum(self.libraries[c][lib] for c in DARWIN for lib in SOUND)
+        self.says(o, "The overrides and the %d hook points are written" % self.hook_points, where)
+        self.says(o, "the built-in fixes' (%d points are theirs" % self.fixes_mids, where)
+        self.says(o, "At the %s where a branch" % spelled(len(self.trapped)), where)
+        self.says(o, "| Override | online %d, audio %d, zlib %d, AES %d, the built-in fixes %d |"
+                  % tuple(self.overrides), "the Overview's table")
+        self.says(o, "| Hook point | %d |" % self.hook_points, "the Overview's table")
+        self.says(o, "| Mid point | %d, written where hooked, %d of them the built-in fixes'; %d need a breakpoint |"
+                  % (self.mid_points, self.fixes_mids, len(self.trapped)), "the Overview's table")
+        self.says(o, "| Edit | %d by a jump;" % self.edits_by_jump, "the Overview's table")
+        self.says(o, "%d network calls refused" % self.classes["refuse"], where)
+        self.says(o, "nothing that runs calls these %d" % self.classes["stub"], where)
+        self.says(o, "%d of the Darwin layer's imports (%s)" % (sound, ", ".join(("CoreAudio", "AudioToolbox",
+                                                                                    "AudioUnit"))), where)
+
+    def test_the_per_game_tables(self):
+        t, where = self.tables, "Per-game tables"
+        self.says(t, "each of the image's %d imports (%d called, %d data)"
+                  % (self.imports, self.calls, self.imports - self.calls), where)
+        self.says(t, "the %d imports of RAD's Bink library" % self.bink_own, where)
+        self.says(t, "(AudioQueue, %d," % self.bink_queue, where)
+        self.says(t, "(%d: %d hook points, %d mid points)" % (len(self.sites), self.hook_points, self.mid_points),
+                  where)
+        self.says(t, "longer than its range (%d)" % self.edits, where)
+        self.says(t, "the %s file functions go to `rc_file_*`" % spelled(self.file_calls), where)
+        m = re.search(r"Of the (\d+) sites a jump can't be written at (\w+), all of the Seven-String mod's \(([^)]*)\)",
+                      " ".join(t.split()))
+        self.assertTrue(m, "%s should name the sites where no jump can be written" % where)
+        self.assertEqual((m.group(1), m.group(2)), (str(len(self.sites)), spelled(len(self.trapped))))
+        self.assertEqual(sorted(re.findall(r"`(\w+)`", m.group(3))), self.trapped)
+        self.assertTrue(all(name.startswith("seven_") for name in self.trapped), self.trapped)
+        if self.edits_by_jump == self.edits:
+            self.says(t, "a jump can be written at all %d longer edits" % self.edits, where)
+        else:
+            self.fail("%d of the %d longer edits take a breakpoint: DESIGN.md's 'a jump can be written at all' has "
+                      "to say so" % (self.edits - self.edits_by_jump, self.edits))
+        self.says(self.design, "The %s functions of `tools/targets/names/overrides/mods.list`"
+                  % spelled(self.overrides[-1]), "Built-in fixes and mods")
+        self.says(self.design, "the %d hook points of `tools/targets/names/hooks.list`" % self.hook_points,
+                  "Built-in fixes and mods")
+        self.says(self.design, "its %s `runtime` ones (the %s file functions" % (spelled(self.classes["runtime"]),
+                                                                              spelled(self.file_calls)), "Platform")
+
+    def test_the_classes_table(self):
+        """Each class's row: its imports, and the libraries they are from, the most first."""
+        found = collections.defaultdict(list)
+        for line in self.tables.splitlines():
+            m = re.match(r"\| `(\w+)` \| (\d+) \| .* \| ([^|]+) \|$", line)
+            if m:
+                found[m.group(1)].append((int(m.group(2)), m.group(3).strip()))
+        for c, n in self.classes.items():
+            libraries = sorted(self.libraries[c].items(), key=lambda x: (-x[1], x[0]))
+            self.assertEqual(found.get(c), [(n, ", ".join("%s %d" % x for x in libraries))], "the row of class %r" % c)
+        self.assertEqual(set(found), set(self.classes), "a row for a class the table hasn't")
+
+    def test_linux_readme(self):
+        r, c, where = self.readme, self.classes, "linux/README.md"
+        self.says(r, "Of the %d imports, from %d libraries: %d are the system's own"
+                  % (self.imports, self.library_count, c["same"]), where)
+        for phrase in ("%d the project's libraries'" % c["shim"], "%d RAD's Bink library's" % c["game"],
+                       "%d the runtime's" % c["runtime"], "%d adapted" % c["adapt"], "%d emulated" % c["emulate"],
+                       "%d part of a stand-in" % c["layer"], "%d refused" % c["refuse"], "%d stubs" % c["stub"]):
+            self.says(r, phrase, where)
+        for n in re.findall(r"(\d+) imports", " ".join(r.split())):
+            if int(n) >= 100:
+                self.assertEqual(int(n), self.imports, "%s: %s imports" % (where, n))
 
 
 if __name__ == "__main__":

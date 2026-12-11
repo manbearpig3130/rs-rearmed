@@ -122,6 +122,10 @@ RULES = {
     # The Linux edition (linux/): the table of what the Mac game imports from macOS, the loader, the Darwin layer and
     # the shell of x86-64 Linux's program, and what packs it as an AppImage. None of it reaches the other two.
     "linux/": rule([LINUX], build=[LINUX], run=[LINUX], suites=["linux"]),
+    # (words, but with figures test_import_census.py holds to the tables: the import table's, the patch sites', the
+    # overrides')
+    "linux/README.md": rule(suites=["linux"]),
+    "docs/linux/DESIGN.md": rule(suites=["linux"]),
     # (the setup and its window, Python the AppImage carries as it is: a run, no build)
     "linux/install/": rule([LINUX], run=[LINUX], suites=["linux"]),
     # (what builds and packs the AppImage, and its command)
@@ -172,18 +176,24 @@ RULES = {
        for f in ("runtime/rc.h", "runtime/rc_abi.h", "runtime/rc_call.h", "runtime/rc_cc.h", "runtime/rc_file.c",
                  "runtime/rc_file.h", "runtime/rc_hook.c", "runtime/rc_hook.h", "runtime/rc_mid.c", "runtime/rc_mid.h",
                  "runtime/rc_mod.h", "runtime/rc_mods.c", "runtime/rc_nofile.h", "runtime/rc_rt.h",
-                 "overrides/rc_ov.h", "overrides/mods/", "overrides/gen/crypto.c", "overrides/gen/online.c",
+                 "overrides/rc_ov.h", "overrides/gen/crypto.c", "overrides/gen/online.c",
                  "overrides/gen/zlib.c", "overrides/src/audio.h", "overrides/src/audio_in.c",
                  "overrides/src/audio_ring.c", "overrides/src/crypto_glue.c", "overrides/src/online_glue.c",
                  "overrides/src/zlib_glue.h")},
+    # (the built-in fixes: their sources also name the mid points the Linux design counts as theirs,
+    # linux/test_import_census.py)
+    "tools/ws7/recomp/overrides/mods/": rule(ALL, build=ALL, run=ALL, suites=RECOMP + ("targets", "linux")),
     "tools/ws7/recomp/overrides/mods/build.sh": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP + ("targets",)),
     ".recomp.json": rule(BOTH, build=BOTH, run=BOTH, suites=RECOMP),
     "tools/ws7/recomp/app/": rule([MAC], build=[MAC], run=[MAC]),
     # (the Mac app's seam to the shell, which Linux's shell takes too)
     **{"tools/ws7/recomp/app/" + f: rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME) for f in ("seam.h", "seam_platform.c")},
     "tools/ws7/recomp/test/": rule(suites=RECOMP),
-    "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks"]),
-    "tools/targets/mac-x64/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME, suites=["targets", "hooks", "inner64"]),
+    # (the names are also what linux/test_import_census.py holds the Linux design's figures to, and the Mac game's
+    # mid points and edits what linux/test_loader.py holds the Linux tables to)
+    "tools/targets/": rule(ALL, build=ALL, run=ALL, suites=["targets", "hooks", "linux"]),
+    "tools/targets/mac-x64/": rule(MAC_GAME, build=MAC_GAME, run=MAC_GAME,
+                                   suites=["targets", "hooks", "inner64", "linux"]),
     "tools/targets/win-x86/": rule([LP], build=[LP], run=[LP], suites=["targets", "hooks", "inner32"]),
     # (each game's figures are also its installer's: the depot Steam is asked for and the build that is accepted;
     # another build of the Mac game has other imports: linux/darwin-imports.tsv)
@@ -276,8 +286,8 @@ EVERYTHING = rule(ALL, build=ALL, run=ALL, suites=tuple(SUITES), installer=True)
 
 def rule_for(path):
     """The rule of the longest prefix matching PATH, or None."""
-    if path.endswith(".md"):
-        return NOTHING  # words, wherever they are: a README beside code too
+    if path.endswith(".md") and path not in RULES:
+        return NOTHING  # words, wherever they are: a README beside code too, unless a test reads its figures
     best = None
     for prefix in RULES:
         hit = path.startswith(prefix) if prefix.endswith("/") else path == prefix

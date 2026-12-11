@@ -59,6 +59,13 @@ class Scope(unittest.TestCase):
         self.assertEqual((s["editions"], s["build"], s["run"]), (["linux"], [], ["linux"]))
         self.assertEqual(scope.scope(["tools/release/linux.sh"])["build"], ["linux"])
         self.assertEqual(scope.scope(["tools/ws8/netguard/netguard_linux.c"])["run"], ["linux"])
+        # (words whose figures the import table's test reads: that test, and no build or run)
+        for path in ("docs/linux/DESIGN.md", "linux/README.md"):
+            s = scope.scope([path])
+            self.assertEqual((s["editions"], s["build"], s["run"], s["suites"]), ([], [], [], ["linux"]), path)
+        for path in ("tools/targets/names/mids.list", "tools/targets/mac-x64/mids.map",
+                     "tools/ws7/recomp/overrides/mods/framerate.c"):
+            self.assertIn("linux", scope.scope([path])["suites"], path)
 
     def test_what_the_linux_program_compiles_of_the_others_reaches_linux(self):
         for path in ("tools/ws7/recomp/overrides/src/audio_in.c", "tools/ws7/recomp/runtime/rc_file.c",

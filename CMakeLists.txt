@@ -100,7 +100,8 @@ if(Python3_FOUND)
   # The measuring tools (tools/perf): frame-time statistics, the settings file's pins, the report.
   add_test(NAME perf.tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/perf/test_perf.py)
   # The Linux port's table of what the Mac game imports from macOS (linux/darwin-imports.tsv): the census on a
-  # made-up Mach-O, and the table against the decrypted image when there is one.
+  # made-up Mach-O, the table against the decrypted image when there is one, and the figures the Linux design and
+  # linux/README.md give held to the tables.
   add_test(NAME linux.imports COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/linux/test_import_census.py)
   # The game's own code run untranslated (linux/first_run.py): its tables anywhere; a made-up image and, when there
   # is one, the decrypted image's initializers where the process is x86-64.
