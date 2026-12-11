@@ -212,8 +212,9 @@ def steam_pipe(steam):
 
 
 def pipe_command(pipe, words):
-    """WORDS, as Steam's own program forwards its command line to the Steam that runs (each word in single quotes,
-    after the program's name, on a line), written into PIPE. False where no Steam reads it, or a word can't be put so."""
+    """WORDS, as Steam's own program forwards its command line to the Steam that runs (each word in single
+    quotes, after the program's name, on a line), written into PIPE. False where no Steam reads it, or a word can't
+    be put so."""
     if not pipe or any(c in w for w in words for c in "'\n"):
         return False
     try:

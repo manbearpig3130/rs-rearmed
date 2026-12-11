@@ -924,7 +924,8 @@ class Start(Base):
         self.assertEqual(self.facts(env), ["248750,258341", "206166,222041", "german", "76561197960277777"])
         for key in ("RS_NETGUARD", "RS_STEAM_KEEP_CREDENTIALS", "RS_STEAM_MODE"):
             self.assertNotIn(key, env)
-        self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 2 (2 found by the copy, 0 more set by hand)"])
+        self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 2 "
+                                 "(2 found by the copy, 0 more set by hand)"])
 
     def test_first_rocksmith_dlc_set_by_hand_is_added_to_the_copys(self):
         # options.env, then the environment: beside the ones the copy found, not in their place
@@ -956,10 +957,12 @@ class Start(Base):
         for steam_env in ("RS_STEAM_DLC=248750\n", None):
             env, steam = self.steam_start(steam_env, "RS_STEAM_OWNED=206090,206091\n")
             self.assertEqual(env["RS_STEAM_OWNED"], "206090,206091")
-            self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 2 (0 found by the copy, 2 more set by hand)"])
+            self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 2 "
+                                     "(0 found by the copy, 2 more set by hand)"])
         env, steam = self.steam_start(None)
         self.assertNotIn("RS_STEAM_OWNED", env)
-        self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 0 (0 found by the copy, 0 more set by hand)"])
+        self.assertEqual(steam, ["[steam] first Rocksmith DLC counted as owned: 0 "
+                                 "(0 found by the copy, 0 more set by hand)"])
 
     def test_a_home_without_the_bink_library_gets_it_from_the_mac_game(self):
         self.made()
@@ -1294,7 +1297,8 @@ class Menu(Base):
                     mock.patch.object(rs_install.shutil, "which", return_value="/usr/bin/zenity"), \
                     mock.patch.object(rs_install, "setup", return_value=0) as setup, \
                     mock.patch.object(rs_install, "setup_in_window", return_value=(0, "")) as zenity, \
-                    mock.patch.object(rs_install, "run", return_value=0), mock.patch("sys.stdout", io.StringIO()) as out:
+                    mock.patch.object(rs_install, "run", return_value=0), \
+                    mock.patch("sys.stdout", io.StringIO()) as out:
                 self.assertEqual(rs_install.start(args), 0)
             self.assertIn("RS Re-ARMed is in the applications menu", out.getvalue())
             self.assertEqual((setup.call_count, zenity.call_count), (1, 0) if terminal else (0, 1))

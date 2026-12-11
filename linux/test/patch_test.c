@@ -182,7 +182,8 @@ int main(void) {
   CHECK("mods are not loaded without the network guard's system-call filter",
         load_mods(2, 0, said, sizeof said) == 2 && g_mods_loaded == 0 &&
             !strcmp(said, "[rc] mods not loaded: the network guard's system-call filter could not be set\n"));
-  CHECK("and nothing is said when there are none", load_mods(0, 0, said, sizeof said) == 0 && !*said && g_mods_loaded == 0);
+  CHECK("and nothing is said when there are none",
+        load_mods(0, 0, said, sizeof said) == 0 && !*said && g_mods_loaded == 0);
   CHECK("with the filter in force they are", load_mods(2, 1, said, sizeof said) == 2 && !*said && g_mods_loaded == 1);
 
   if (g_failed) return 1;

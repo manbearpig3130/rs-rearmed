@@ -96,9 +96,9 @@ int main(int argc, char **argv, char **envp) {
   }
   if (!path || !*path) path = "build/steamless/Rocksmith2014_x64_decrypted";
 
-  // What the project's libraries read from the environment, before any of them loads: the game stays offline
-  // (the Steam library's stub mode, as the Mac app sets it; an empty mode would be its "auto"), and the game's own program in the game's folder
-  // stands for this one where a library finds the game by the program's place (linux/compat).
+  // What the project's libraries read from the environment, before any of them loads: the game stays offline (the
+  // Steam library's stub mode, as the Mac app sets it; an empty mode would be its "auto"), and the game's own program
+  // in the game's folder stands for this one where a library finds the game by the program's place (linux/compat).
   setenv_default("RS_STEAM_MODE", "stub");
   // The port's own folder, laid out as the Mac app's home is (steam/ for the saves): RS_NATIVE_HOME, else
   // rs-rearmed under XDG's data folder.
