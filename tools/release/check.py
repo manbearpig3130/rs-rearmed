@@ -120,7 +120,8 @@ def run_suite(name, out):
             result["note"] = "%d of %s tests" % (int(m.group(2)) - int(m.group(1) or 0), m.group(2)) + (
                 ", " + result["note"] if "note" in result else "")
     if left_out and result["status"] != "skip":
-        result["note"] = (result["note"] + ", " if "note" in result else "") + "%d need%s OpenGL: left out" % (left_out, "s" if left_out == 1 else "")
+        gl = "%d need%s OpenGL: left out" % (left_out, "s" if left_out == 1 else "")
+        result["note"] = (result["note"] + ", " if "note" in result else "") + gl
     return result
 
 
