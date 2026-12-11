@@ -674,7 +674,7 @@ libstdc++	__ZdlPv	call	same	operator new and delete
 libstdc++	__ZdlPvRKSt9nothrow_t	call	same	operator new and delete
 libstdc++	__Znam	call	adapt	operator new[]: the host's, zeroed up to 32 KiB as malloc
 libstdc++	__Znwm	call	adapt	operator new: the host's, zeroed up to 32 KiB as malloc
-libstdc++	__ZnwmRKSt9nothrow_t	call	same	operator new and delete
+libstdc++	__ZnwmRKSt9nothrow_t	call	adapt	operator new, nothrow: the host's, zeroed up to 32 KiB as malloc
 libstdc++	___cxa_allocate_exception	call	same	the C++ runtime inside GNU libstdc++
 libstdc++	___cxa_begin_catch	call	same	the C++ runtime inside GNU libstdc++
 libstdc++	___cxa_end_catch	call	same	the C++ runtime inside GNU libstdc++

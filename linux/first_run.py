@@ -317,6 +317,7 @@ def standins(libs):
         "_setjmp": "_setjmp", "_longjmp": "longjmp", "_close": "close", "_read": "read", "_fopen": "fopen",
         # the layer zeroes a small block, as macOS hands one back; the host's are enough for the initializers
         "_malloc": "malloc", "_realloc": "realloc", "__Znwm": "_Znwm", "__Znam": "_Znam",
+        "__ZnwmRKSt9nothrow_t": "_ZnwmRKSt9nothrow_t",
     }
 
 

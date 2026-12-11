@@ -237,6 +237,7 @@ static void test_sysctl(void) {
 
 void *_Znwm(size_t n);
 void _ZdlPv(void *p);
+extern const char _ZSt7nothrow;  // std::nothrow
 void _ZdaPv(void *p);
 
 // A block of up to 32 KiB comes back zeroed, as macOS's allocator gives one back: the one the host just dirtied and
@@ -252,8 +253,9 @@ static void test_allocation(void) {
   void *(*game_realloc)(void *, size_t) = FN(void *(*)(void *, size_t), "_realloc");
   void *(*game_new)(size_t) = FN(void *(*)(size_t), "__Znwm");
   void *(*game_new_array)(size_t) = FN(void *(*)(size_t), "__Znam");
-  CHECK(game_malloc && game_realloc && game_new && game_new_array);
-  if (!game_malloc || !game_realloc || !game_new || !game_new_array) return;
+  void *(*game_new_nothrow)(size_t, const void *) = FN(void *(*)(size_t, const void *), "__ZnwmRKSt9nothrow_t");
+  CHECK(game_malloc && game_realloc && game_new && game_new_array && game_new_nothrow);
+  if (!game_malloc || !game_realloc || !game_new || !game_new_array || !game_new_nothrow) return;
   for (size_t n = 8; n <= 32768; n *= 2) {
     unsigned char *p = malloc(n);
     memset(p, 0xab, n);
@@ -270,7 +272,14 @@ static void test_allocation(void) {
     q = game_new_array(n);
     CHECK(zeroed(q, n));
     _ZdaPv(q);
+    p = _Znwm(n);
+    memset(p, 0xab, n);
+    _ZdlPv(p);
+    q = game_new_nothrow(n, &_ZSt7nothrow);
+    CHECK(q && zeroed(q, n));
+    _ZdlPv(q);
   }
+  CHECK(!game_new_nothrow((size_t)-1 / 2, &_ZSt7nothrow));  // no block: nothing thrown, nothing zeroed
   unsigned char *big = malloc(4000);
   memset(big, 0xab, 4000);
   free(big);

@@ -10,11 +10,11 @@
 
 #include "dw.h"
 
-// malloc, realloc, operator new and new[]: a block of up to 32 KiB comes back zeroed, as macOS's allocator hands
-// one back (it zeroes a tiny or small block when it is freed; a larger one keeps what it held, there as here). The
-// game reads memory it never wrote that macOS gives it as zeros: the main menu's lights fade in from such a value,
-// and with glibc's leftovers in it the room was drawn white or black until the fade was over (docs/linux/LOG.md,
-// 2026-12-10). calloc and the frees are the host's.
+// malloc, realloc, operator new (its nothrow form too) and new[]: a block of up to 32 KiB comes back zeroed, as
+// macOS's allocator hands one back (it zeroes a tiny or small block when it is freed; a larger one keeps what it
+// held, there as here). The game reads memory it never wrote that macOS gives it as zeros: the main menu's lights
+// fade in from such a value, and with glibc's leftovers in it the room was drawn white or black until the fade was
+// over (docs/linux/LOG.md, 2026-12-10). calloc and the frees are the host's.
 #define DW_ZEROED_MAX 32768
 
 void *dw_malloc(size_t n) { return n <= DW_ZEROED_MAX ? calloc(1, n) : malloc(n); }
@@ -51,6 +51,14 @@ void *dw_operator_new_array(size_t n) {
   return p;
 }
 DW_FUNCTION("__Znam", dw_operator_new_array);
+// The nothrow form: no block, no exception, and nothing to zero.
+void *_ZnwmRKSt9nothrow_t(size_t n, const void *nothrow);
+void *dw_operator_new_nothrow(size_t n, const void *nothrow) {
+  void *p = _ZnwmRKSt9nothrow_t(n, nothrow);
+  if (p && n <= DW_ZEROED_MAX) memset(p, 0, n);
+  return p;
+}
+DW_FUNCTION("__ZnwmRKSt9nothrow_t", dw_operator_new_nothrow);
 
 // __bzero: what Apple's compiler makes of a memset to zero.
 void dw_bzero(void *p, size_t n) { memset(p, 0, n); }

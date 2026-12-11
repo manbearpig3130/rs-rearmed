@@ -1362,3 +1362,8 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   Fedora's gcc (no level unasked) were not touched. An empty `asm` now hides where the block came from. In a container
   of Ubuntu 24.04: the layer test, `make check` and `test_loader.py` pass; and the Tests workflow's Linux job, run on
   the Bazzite PC with podman, and again as Docker runs it (as the caller, the tree the caller's), passed.
+- **2026-12-11, `operator new`'s nothrow form zeroed too** (not released). A review of the blank second's fix found
+  the game's third way to ask for C++ memory, `operator new(size_t, const std::nothrow_t &)`, still the host's own,
+  so a block from it kept what glibc left in it, where a Mac's is zero. The layer now zeroes it up to 32 KiB as it
+  does the other two (`darwin/dw_libc.c`; `darwin-imports.tsv` has it as adapted), and the layer test checks it on a
+  block the host dirtied and freed. Not seen to change anything in a run: no fault of the game's was traced to it.

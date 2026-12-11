@@ -109,12 +109,12 @@ The classes of `darwin-imports.tsv`:
 
 | Class | Imports | What answers |
 |---|---|---|
-| `same` | 248 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
+| `same` | 247 | the host's function or object of that name: glibc, libm, libgcc, GNU libstdc++ |
 | `shim` | 146 | one of the project's libraries, built for Linux (Steam, OpenGL, Cg) |
 | `game` | 16 | the game's own Bink library, RAD's, loaded beside the image ([Video](#video-bink)) |
 | `stub` | 98 | nothing: by the table's reading only code the app replaces calls it (the game's `main`, its Cocoa shell, its Objective-C); a call stops the run |
 | `emulate` | 75 | a Darwin-only facility written anew (Mach, `sysctl`, CoreFoundation, vDSP, ...) |
-| `adapt` | 41 | a function of the layer's with Darwin's prototype over the host's |
+| `adapt` | 42 | a function of the layer's with Darwin's prototype over the host's |
 | `layer` | 31 | the layer's stand-in for a macOS service: the displays, the audio devices and graph |
 | `refuse` | 15 | the network, answered as with no network at all |
 | `runtime` | 11 | the recompiler runtime's on the Mac: here the nine file functions go to `rc_file_*` through the layer, and `setjmp` and `longjmp` are glibc's |
@@ -214,10 +214,10 @@ lines on standard error say what it refused or didn't know (`RS_DARWIN_LOG=0` si
   the three standard streams, the task port; Darwin's `errno`, kept per thread, the host's moved into it and its
   numbers translated at each look; the rune table and the C locale; `open`'s flags, Darwin's `struct stat` and
   `struct dirent`, `fcntl`, `poll`, `select`, `sem_open`; `__bzero`, `memset_pattern16`, `__exp10`.
-- **Memory as macOS hands it out** (`dw_libc.c`): `malloc`, what `realloc` grows a block by, and `operator new` and
-  `new[]` come back zeroed up to 32 KiB, as macOS's allocator gives a block back (it zeroes a small block when it is
-  freed); `calloc`, `free` and the larger blocks are the host's. The game reads memory it never wrote, which on the
-  Mac is zero: with glibc's leftovers in it, the main menu's room faded in from white or black
+- **Memory as macOS hands it out** (`dw_libc.c`): `malloc`, what `realloc` grows a block by, `operator new` (its
+  nothrow form too) and `new[]` come back zeroed up to 32 KiB, as macOS's allocator gives a block back (it zeroes a
+  small block when it is freed); `calloc`, `free` and the larger blocks are the host's. The game reads memory it never
+  wrote, which on the Mac is zero: with glibc's leftovers in it, the main menu's room faded in from white or black
   ([LOG.md](LOG.md), 2026-12-10).
 - **Names in any letter case.** The game lower-cases the paths it builds, which macOS's file system forgives. The
   layer's `dw_path` finds a path that is not there as written by looking for each missing part under another case.
