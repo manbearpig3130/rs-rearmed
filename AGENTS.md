@@ -236,10 +236,12 @@ on x86-64 Linux (`tools/release/linux.sh`). The steps and their scripts (`tools/
   calls into the game, the patches, the network guard, Steam, the initializers with the image) and `make -C linux
   check-gl` (the renderer and Cg); anywhere, `python3 -m unittest discover -s linux/install` and the
   `linux/test_*.py` tests (`ctest -R '^linux\.'` on a Mac, where what needs Linux skips); and an unattended game run.
+  On GitHub, the Tests workflow's Linux job builds and tests it ([On GitHub](docs/linux/TESTING.md#on-github)).
 - Shared: `python3 tools/targets/check.py`, `tools/play-native/test_gamefiles.py`, the `opengl.*` tests.
 - Any edition: `tools/release/check.py` runs the suites a change calls for (`tools/release/scope.py` says which,
   `--all` runs every one). It builds, so not during a game run. It runs on the Mac, so it names Linux's build and
-  run as owed: make them on x86-64 Linux, or say they weren't.
+  run as owed: make them on x86-64 Linux (the Tests workflow's Linux job makes the build of each push's last commit),
+  or say they weren't.
 - Other projects' mods: none of the suites above builds or runs them. A change to what they use gets the checks of
   [Projects that build on this one](#projects-that-build-on-this-one).
 - Tests that need game files skip when the files aren't there; say so when reporting results.

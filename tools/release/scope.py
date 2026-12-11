@@ -88,8 +88,8 @@ SUITES = {
 RECOMP = ("hooks", "inner64", "inner32", "hand32")
 
 # How the Linux edition's build and game run are made: on x86-64 Linux, where neither scope.py nor check.py goes.
-LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.sh, or the Release workflow's "
-               "Linux job)")
+LINUX_BUILD = ("the AppImage's make check, on x86-64 Linux (tools/release/linux.sh, the Release workflow's "
+               "Linux job, or the Tests workflow's for a push's last commit)")
 LINUX_RUN = "an unattended run on x86-64 Linux (docs/linux/TESTING.md, Unattended runs)"
 
 

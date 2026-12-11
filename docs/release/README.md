@@ -54,9 +54,10 @@ AES), which reach it beside the Mac edition. Its build is the AppImage's `make c
 ([Linux testing](../linux/TESTING.md#unattended-runs)), both on x86-64 Linux: `scope.py` names them under
 "Linux's build" and "Linux's run", and `check.py`, which runs on the Mac, says they are owed rather than run, in its
 output and in `checks.json`. Its `linux` suite is the edition's Python tests, which build nothing off Linux. The
-release's Linux job (`linux.sh`) runs `make check` in its container; a Linux run on the release's code is made on a
-Linux PC, or the release says it wasn't. The test of the release tools holds the rules to `linux/Makefile`: a file
-of the other editions it names without a rule that calls for Linux's build fails it.
+release's Linux job (`linux.sh`) runs `make check` in its container, and so does the Tests workflow's Linux job for
+the last commit of each push ([Linux testing](../linux/TESTING.md#on-github)); a Linux run on the release's code is
+made on a Linux PC, or the release says it wasn't. The test of the release tools holds the rules to `linux/Makefile`:
+a file of the other editions it names without a rule that calls for Linux's build fails it.
 
 What a release leaves unrun is said, not hidden: in the commit's "Checked for the release" paragraph.
 

@@ -80,6 +80,36 @@ and costs a signal each time it is reached. 1.21.0's merge made the tables again
 longer edits), and 1.22.0's brought 13 new hook and mid points ([LOG.md](LOG.md)). When Steam updates the
 Mac game, `python3 linux/import_census.py --check` says whether its imports changed.
 
+### On GitHub
+
+The **Tests** workflow (`.github/workflows/tests.yml`) runs on every push to a branch and every pull request. Its
+job `Linux`, on GitHub's Ubuntu 24.04, where the commit has `linux/Makefile`:
+
+- runs `linux/install/container-build.sh` with Docker, which builds the image of `linux/install/Containerfile` and,
+  in a container of Ubuntu 22.04, runs `make all gl check appimage` ([Release checks](#release-checks)): the program,
+  the renderer's and Cg's libraries, `check`'s C tests and its Python tests on that system's Python 3.10, and the
+  AppImage;
+- runs the `linux` suite of `tools/release/check.py` on the runner's own system, its Python and C compiler with no
+  SDL 3: `test_loader.py` builds the program into a folder of its own with no warning and runs `check`'s programs,
+  built there with `_FORTIFY_SOURCE=3`, which Ubuntu 24.04's gcc sets unasked (glibc's checks of buffer sizes, which
+  the container's gcc makes at a lower level);
+- checks that the AppImage's program and libraries ask for no newer C library than Ubuntu 22.04's, glibc 2.35;
+- keeps the AppImage for a week as the artifact `linux-appimage`, for trying the change.
+
+That is Linux's build of [Release checks](#release-checks) for the commit, which `check.py` on a Mac names as owed.
+Where the commit has no Linux edition, the job says so and passes. Its job `Mac` runs `check.py --all` on GitHub's
+Mac, this edition's `linux` suite among them, where what needs x86-64 Linux skips
+([Mac testing](../mac/TESTING.md#on-github)).
+
+What it leaves out: the game. No image and no game folder are there, so `check` says the game's initializers and the
+zlib and AES against the game's were not run, and `test_loader.py`'s cases with the image or the game skip. Nor are
+`check_patch_sites.py` (no suite runs it), `check-gl`, which draws, the AppImage's start, or Linux's run of a release,
+an [unattended run](#unattended-runs) on a Linux PC.
+
+Which checks a pull request has to pass before it can be merged is a setting of the repository, which its owner
+turns on: a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`
+([Mac testing](../mac/TESTING.md#on-github) has more on them).
+
 ## Installer tests
 
 The setup and the start (`linux/install/rs_install.py`) and the settings page's lists and files
@@ -518,9 +548,9 @@ AppImage carries, call for a run alone, the C tests (`linux/test/`) for the buil
 tests (`test_import_census.py`, `test_first_run.py`, `test_loader.py`, `test_rs_install.py` and `test_rs_settings.py`),
 which `tools/release/check.py` runs on the machine at hand; on a Mac their x86-64 builds and game runs skip, so
 `check.py` lists Linux's build and run as owed, not passed, and `checks.json` keeps them for the release commit. The
-build is `make -C linux check` and `check-gl` here, or the release's Linux job; the run is an
-[unattended run](#unattended-runs) in a copy of a set-up home. The release tools' test holds the rules to
-`linux/Makefile`.
+build is `make -C linux check` and `check-gl` here, the release's Linux job, or the Tests workflow's for a pushed
+commit ([On GitHub](#on-github)); the run is an [unattended run](#unattended-runs) in a copy of a set-up home. The
+release tools' test holds the rules to `linux/Makefile`.
 
 The AppImage to hand out is built in a container of an old system, so that it runs there and on everything newer:
 
