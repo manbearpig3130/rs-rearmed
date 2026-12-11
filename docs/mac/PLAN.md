@@ -148,9 +148,9 @@ What the edition does today. What has not been tested is under [Open issues](#op
   note detection that a note with some techniques reaches, from 0x30 bytes to 0x50, and the function's one epilogue
   gave back 0x30, so with the mod on it popped its caller's registers from 0x20 too low and returned astray. WC1b
   (`tools/targets/mac-x64/edits.map`) gives back 0x50. The table has had WC1 since 1.13.0. Found on Linux, where the
-  game's code runs as it is and crashed mid-song on the note detection's thread
-  ([Linux's log](../linux/LOG.md#log), 2026-12-10); here its effect is inferred from the code, not seen, and a game
-  run with the fix is under way.
+  game's code runs as it is and crashed mid-song on the note detection's thread ([Linux's log](../linux/LOG.md#log),
+  2026-12-10); here its effect was inferred from the code, not seen. A Mac build with the fix played a seven-string
+  song through with Seven-String on, with no crash (2026-12-10).
 - **What the game names for mods** (in `tools/targets`, the same names in both editions): the colors of notes and the
   highway, through the [render API](METAL.md#render-api-shimsincluders_renderh) on Metal by the game's small palette
   textures, and of the strings, in the game's own color table; the note the game hears (Player 1's pitch detection,
@@ -223,12 +223,15 @@ What the edition does today. What has not been tested is under [Open issues](#op
   with 4 trims, each crossfaded, and no empty read; with Lower guitar latency 2 slots (5.3 ms), with 3 trims and 2
   empty reads in the input's first seconds and none after, lean throughout. No click or gap was heard in either, and
   the 2.7 ms was not noticed by ear. Not reached on the Mac: the lean queue taking its spare back and giving it up
-  again (`lean_again`), which needs eight misses; a long session. Since those sessions the lean queue's wait for a late
-  slot ends by the clock (2026-12-10): it counted its 40 µs naps, which last longer than they ask, and on an M1 a
-  thread that is not real-time took 2.2 ms for the 1.6 at 256 frames, 1.1 for the 0.8 at 128; by the clock 1.6 and 0.8.
-  Played since, with it (2026-12-10): a build of the Linux branch on a MacBook Air, Lower guitar latency at 32 frames,
-  two sessions with `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in the
-  first and 2 trims and none in the second, and nothing amiss was heard.
+  again (`lean_again`), which needs eight misses; a long session. Since those sessions the lean queue's wait for a
+  late slot ends by the clock (2026-12-10): it counted its 40 µs naps, which last longer than they ask, and on an M1 a
+  thread that is not real-time took 2.2 ms for the 1.6 at 256 frames, 1.1 for the 0.8 at 128; by the clock 1.6 and
+  0.8. Played since, with it (2026-12-10): a build of the Linux branch on a MacBook Air, Lower guitar latency at 32
+  frames, two sessions with `RS_AUDIO_LOG=1`: 2.0 slots waited when the engine read, with 6 trims and 6 empty reads in
+  the first and 2 trims and none in the second, and nothing amiss was heard. At 32 frames, though, the lean queue
+  waits for a late slot 0.2 ms, where a slot comes every 2.7 ms, and a session at 32 on Linux missed eight times early
+  on and kept the spare from then: until the wait has another rule below a slot's size, Lower guitar latency off is
+  the advice at 32, here as there.
 - **Guitar input**: the cable screen's Direct Connect button, unplugging an interface while the game runs, a Real Tone
   cable with this build, and the level with a second profile, which counts as calibrated with the first.
 - **Two players**: a cable with an interface, and two interfaces. Two inputs have not been played since Player 2's

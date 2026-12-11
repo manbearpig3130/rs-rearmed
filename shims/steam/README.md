@@ -88,4 +88,5 @@ each unless it is set already (`launchctl setenv`, or the installer's `options.e
 The app is `SteamAppId`, as Steam sets it for the game it starts, or `app_id`, else the `steam_appid.txt` beside the
 program, else 221680. A non-Steam shortcut's number is passed over: Steam gives a program added to it as a non-Steam
 game (as a Steam Deck's Game Mode starts one) the shortcut's own, which has the top bit set, as no Steam app's has,
-and the profiles, the stats and the appmanifest would be looked for under it. The log (`RS_STEAM_LOG=1`) says when.
+and the profiles, the stats and the appmanifest would be looked for under it. The log (`RS_STEAM_LOG=1`) says when, on
+every edition but Learn & Play, whose Steam face starts the layer another way.

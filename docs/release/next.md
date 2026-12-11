@@ -50,9 +50,10 @@ notes and empties this file. -->
   default: the guitar's input keeps no spare buffer, 2.7 ms less delay at the default 128 frames, if the interface
   keeps up. When a session's timing keeps finding the input late, the spare comes back, and it goes again once it has
   been unneeded for half a minute. Measured on Linux through an interface: 25.4 ms from its input to its output
-  without it, 22.7 ms with it. Played on a Mac with the output at 32 frames, with no problem heard.
-  (`RS_AUDIO_INPUT_LEAN=1`. The Mac edition, and Linux's from its start: the Mac game's guitar input, which both run.
-  Learn & Play's input queue has no spare of this kind.)
+  without it, 22.7 ms with it. Played on a Mac with the output at 32 frames, with no problem heard, though at 32 it
+  may keep its spare all the same: off is the advice at 32 for now. (`RS_AUDIO_INPUT_LEAN=1`. The Mac edition, and
+  Linux's from its start: the Mac game's guitar input, which both run. Learn & Play's input queue has no spare of this
+  kind.)
 - **Dropping stale guitar input no longer clicks.** Drop stale guitar input (on by default) cut a buffer's worth of
   the guitar's sound out at once, 2.7 ms at 128 frames, a jump that could click; the sound now fades from the buffer
   it drops into the newest one over one buffer's length, with no added delay. (The Mac edition, and Linux's from its

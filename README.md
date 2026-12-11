@@ -100,7 +100,8 @@ The Linux edition is not released yet; it plays the Mac game on the PCs it has b
 | ENUMERATE: new songs without a restart | ✅ | ✅ | ⚠️ the same code, not checked on Linux |
 | EXIT GAME in the main menu | ✅ | ✅ | ⚠️ the same overlay |
 | Scroll bars dragged from anywhere on them: Learn a Song, the Tone Designer's lists and the game's other lists, and a bar for the lists that had none (Nonstop Play's songs, the Tone Designer's amps and pedals, ...) | ✅ | ✅ | ⚠️ the same code |
-| Lower guitar latency | ✅ | ⚠️ | ✅ measured on PipeWire |
+| Low guitar latency: a small output buffer, stale input dropped | ✅ | ⚠️ | ✅ measured on PipeWire |
+| Lower guitar latency, the switch: no spare buffer of guitar input | ✅ | ❌ | ✅ |
 | Your own plug-in in place of the game's tones (rearmed-mods' ToneHost add-on) | ✅ | ✅ | ❌ ToneHost's helper is a Mac program |
 | Input channel and gain, every channel listed, calibration that can boost | ✅ | ✅ | ✅ the same code |
 | Window, full screen, Retina (MetalFX upscaling), sRGB colours on wide-colour screens | ✅ | ✅ the same renderer; the upscaled picture not checked | ✅ a window and full screen; ❌ MetalFX and the colour choice, which are Metal's |
