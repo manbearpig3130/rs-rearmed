@@ -666,6 +666,8 @@ after them. The program exports the runtime (`-rdynamic`), and `rc_mod.h` is wha
 | The network guard | `libnetguard.dylib` in the home | linked into the program; no library. No mod loads without its system-call filter |
 | A socket | the guard's refusals (`connect`, `sendto`, the name lookups) | the same, and no socket but unix and netlink at all, by a raw call or in a program a mod starts too (the system-call filter) |
 | `rs_picture_grade`, `rs_window_screen` | not there | the Linux program's exports (`linux/src/rsl.h`) |
+| Core Audio's device calls | the system's | the Darwin layer's, found by name: `dw_AudioObjectGetPropertyData`, `…GetPropertyDataSize`, `…SetPropertyData`, `…HasProperty`, `dw_CFStringGetCString`, `dw_CFRelease` (the program links with `-rdynamic`); rearmed-mods' Override Input Volume uses them |
+| The modifier keys | AppKit's | SDL 3's `SDL_GetModState`, in the process (rearmed-mods' Control and Shift keys) |
 | The game's code | data: the image is writable, and the code that runs is the app's, translated | read and run only once the mods have loaded; the constants among it (`__TEXT`'s `__const`) writable, not run |
 
 A mod that looks for the Mac's folders, the Mac's process name or the guard's library has to know Linux's. rearmed-mods

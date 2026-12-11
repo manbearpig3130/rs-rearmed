@@ -113,11 +113,10 @@ What the edition does today. What has not been tested or done is under [Open iss
   game, and the layer's test pulls out a made-up interface ([the Log](LOG.md#log), 2026-11-29).
 - **Full resolution's pointer on a real scaled desktop**: checked on a virtual KWin screen only ([the Log](LOG.md#log),
   2026-11-29).
-- **The game on another screen, on real screens** (not released): rearmed-mods' Start On Secondary Monitor, through
-  `rs_window_screen`, was checked in KWin's virtual session with two screens only ([the Log](LOG.md#log), 2026-12-10):
-  full screen on the chosen screen on Wayland and X11, a window on it on X11, and through Xwayland with one screen at
-  200%. Not yet on a desktop with two real screens, where the fork's earlier mod left the game on the main one, nor on
-  GNOME or another compositor, whose Xwayland may not have KWin's coordinates.
+- **The game on another screen, on GNOME or another compositor** (not released): rearmed-mods' Start On Secondary
+  Monitor, through `rs_window_screen`, was checked in KWin's virtual session with two screens, and then played on a
+  desktop with two real screens ([the Log](LOG.md#log), 2026-12-10 and 2026-12-11); not on GNOME or another
+  compositor, whose Xwayland may not have KWin's coordinates.
 - **The AppImage on a desktop as old as its base** (Ubuntu 22.04), with a display and a graphics driver: built and
   tested in the container, and run on the Bazzite host ([the Log](LOG.md#log), 2026-11-28).
 - **A throw through the game's code** ([open question 15](#open-questions)).
@@ -183,10 +182,6 @@ To do before a release, and after it, with no promise of when:
   [the Log](LOG.md#log) (2026-12-10).
 - **Steam as a Flatpak**: the setup run with it. It looks for its folder (`~/.var/app/com.valvesoftware.Steam`) and
   starts it with `flatpak run`, a command on its command line as for any Steam; not tried.
-- **rearmed-mods' line for a missing render API** said "or not on Metal" (`src/mod_colors.c`, the shared source), which
-  on Linux could only be an RS Re-ARMed from before the API was on OpenGL. The fork's `port/linux-stems` has Linux's
-  own line since 112cf7b (rearmed-mods' fork; not released), which its `port/linux`, the Linux build without Song
-  Stems, has not yet; its settings app has the colours' pages since 7860095, on both.
 - **A copy of the game on another drive** than the home folder.
 - **One PipeWire loop for the inputs**: the game's ten inputs are ten PipeWire loops, each with a real-time thread of
   its own, of the 25 RTKit gives a user ([the Log](LOG.md#log), 2026-11-29). On the Bazzite PC at 64 frames (2026-12-09)
@@ -278,7 +273,7 @@ Proposed at the start, none final before the step that tests it; the x86-64 step
 - **Mods, and what differs on Linux.** A Linux build loads mods as `.so` files. rearmed-mods has a Linux build in a
   fork (`port/linux`: its sources as they are, a compat folder, the settings app in GTK; every mod but Tone Host and
   Song Stems); RS Companion and rearmed-songbridge have none. The headers, the names and the `rc_ctx` layout are the
-  same as the Mac's. What a mod finds is not all the same ([mods](ARM64.md#built-in-fixes-and-mods)):
+  same as the Mac's. What a mod finds is not all the same ([mods](DESIGN.md#built-in-fixes-and-mods)):
   - the home is `~/.local/share/rs-rearmed` (`$XDG_DATA_HOME/rs-rearmed`; `RS_NATIVE_HOME` wins), not
     `~/Library/Application Support/RS Re-ARMed`; mods are in its `mods/` (`RS_MODS_PATH` and `RS_LOAD_MODS` as on
     the Mac), the game's files in `game/`;

@@ -1345,3 +1345,11 @@ With the numbers they had in the plan, whose [open questions](PLAN.md#open-quest
   table has the Mac's codes for them), while the shell's table (`src/shell.c`, `mac_keycode`) had none of them, so a
   mod's key bound to one did nothing. They now go as a Mac has them: Insert as the Help key (0x72), Num Lock as the
   keypad's Clear (0x47), F13 to F20 as the Mac's, with the characters Cocoa gives them.
+- **2026-12-11, the game on another screen, on real screens** (not released). Start On Secondary Monitor, with
+  rearmed-mods' Linux branch and `rs_window_screen`, put the game on the chosen screen of a desktop with two real
+  screens (the maintainer's). A second review of that branch found it lacked nothing of the program but a word in
+  [AGENTS.md](../../AGENTS.md#projects-that-build-on-this-one): besides `rs_picture_grade` and `rs_window_screen`, it
+  finds the Darwin layer's Core Audio calls and SDL's `SDL_GetModState` by their names, which the record now lists, as
+  [DESIGN.md](DESIGN.md#built-in-fixes-and-mods) does; and that F11, like Alt+Enter, is the shell's full-screen key,
+  never the game's, so its settings app no longer offers it for a mod's key on Linux. The plan's entry for the
+  fork's line for a missing render API is gone: its `port/linux` has it.
