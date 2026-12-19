@@ -135,6 +135,16 @@ jobs:
               print("::endgroup::")
           EOF
 
+      # A test that crashed leaves macOS's crash report of it, with the stack, which its suite's log has not: into
+      # the artifact with the logs (this job's only: the runner is new for each job)
+      - name: Crash reports
+        if: ${{ failure() }}
+        run: |
+          mkdir -p build/release/crash-reports
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -type f \
+              \( -name '*.ips' -o -name '*.crash' \) -mmin -180 -exec cp {} build/release/crash-reports/ \; 2>/dev/null || true
+          ls build/release/crash-reports
+
       # (check.py's folder: a log for each suite, checks.json, and the suites' scratch folders, a few MB)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !cancelled() }}
