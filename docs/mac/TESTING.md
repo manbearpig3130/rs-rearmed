@@ -94,9 +94,11 @@ its comparisons with Metal, the translator's check against GL's compiler, Cg's G
 each suite's note saying how many; `lp.d3d9` runs on Metal alone, and `opengl.metal.cache` leaves out its counts of
 archive misses, as that device builds some pipelines that no archive holds, `MTLPipelineOptionFailOnBinaryArchiveMiss`
 or not. Its threads keep no real time under load either, so `lp.d3d9` leaves out its checks that `Present` waits no
-longer than it should, and `lp.audio` its checks that a stream did at least so much in its time (each prints a `SKIP`
-line); what they did still counts. The Metal halves run there; a Mac runs the rest. A new test that draws with OpenGL
-gets the label, and a new check that something keeps pace with real time is left out there the same way.
+longer than it should, `lp.audio` its checks that a stream did at least so much in its time, and
+`platform.present.metal` its bounds on how long a present and the warm-up take (each prints a `SKIP` line); what they
+did still counts, and each present still has to get its drawable. The Metal halves run there; a Mac runs the rest. A
+new test that draws with OpenGL gets the label, and a new check that something keeps pace with real time is left out
+there the same way.
 
 Which checks a pull request has to pass before it can be merged is a setting of the repository, which its owner
 turns on: a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`. GitHub

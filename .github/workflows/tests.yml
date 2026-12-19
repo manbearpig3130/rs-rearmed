@@ -119,8 +119,8 @@ jobs:
                         " Linux edition, this run's Linux job makes its build.\n" % "; ".join(c["owed"]))
           if os.environ.get("RS_VIRTUAL_MAC") == "1":
               out.write("\nThis Mac is a virtual one, with no OpenGL: the tests that need it were left out (each"
-                        " suite's note says how many), and lp.d3d9 and lp.audio left out their checks of pace. A Mac"
-                        " runs them: tools/release/check.py.\n")
+                        " suite's note says how many), and lp.d3d9, lp.audio and ct.platform left out their checks of"
+                        " pace. A Mac runs them: tools/release/check.py.\n")
           out.write("\nNo game was run, and no game file was here. Logs: the artifact mac-checks.\n")
           # The end of each failed suite's log, in this step's log: once a log (the suites the CMake build stopped
           # share its log)
