@@ -93,12 +93,14 @@ GitHub's Mac is a virtual one: Metal, through a virtual device, and no OpenGL. T
 its comparisons with Metal, the translator's check against GL's compiler, Cg's GL tests and the overlay on GL),
 each suite's note saying how many; `lp.d3d9` runs on Metal alone, and `opengl.metal.cache` leaves out its counts of
 archive misses, as that device builds some pipelines that no archive holds, `MTLPipelineOptionFailOnBinaryArchiveMiss`
-or not. Its threads keep no real time under load either, so `lp.d3d9` leaves out its checks that `Present` waits no
-longer than it should, `lp.audio` its checks that a stream did at least so much in its time, and
-`platform.present.metal` its bounds on how long a present and the warm-up take (each prints a `SKIP` line); what they
-did still counts, and each present still has to get its drawable. The Metal halves run there; a Mac runs the rest. A
-new test that draws with OpenGL gets the label, and a new check that something keeps pace with real time is left out
-there the same way.
+or not, and compacts its archives up to three times there where a compacted one was refused for lacking most of its
+pipelines (that device has written one the next run found nothing in, which its own lookups may not see; on a Mac,
+once). Its threads keep no real time under load either, so
+`lp.d3d9` leaves out its checks that `Present` waits no longer than it should, `lp.audio` its checks that a stream
+did at least so much in its time, and `platform.present.metal` its bounds on how long a present and the warm-up take
+(each prints a `SKIP` line); what they did still counts, and each present still has to get its drawable. The Metal
+halves run there; a Mac runs the rest. A new test that draws with OpenGL gets the label, and a new check that
+something keeps pace with real time is left out there the same way.
 
 Which checks a pull request has to pass before it can be merged is a setting of the repository, which its owner
 turns on: a ruleset (or branch protection) on `main` that requires the status checks `Mac` and `Linux`. GitHub
