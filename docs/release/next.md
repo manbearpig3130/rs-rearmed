@@ -14,3 +14,8 @@ says so.
 **The Steam account chosen by hand takes its number from Steam's userdata folder too.** `RS_STEAM_ID` (Steam account
 in the settings) set to the number of `Steam/userdata/<number>` now plays as that account, as the guides say it does;
 before, only the long SteamID64 did, and with the short number the game showed no profile.
+
+**Play Song starts a song on PCs with an older processor** (Linux). On a processor without AVX2 (most Intel ones made
+before 2013, and many Pentiums and Celerons since; AMD's before 2015), with the C library of Ubuntu 22.04 or Linux
+Mint 21, the game garbled the paths of some of its models as it tidied them: the game ran at about 34 frames a second
+and Play Song did nothing. The game's copy of a path over itself is now made as macOS makes it.
